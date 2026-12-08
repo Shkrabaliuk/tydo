@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "default_locale": "en",
+  "short_name": "tydo",
+  "version": "1.1.0",
+  "description": "__MSG_description__",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3ezNzIRiyRC0myS5KhzYkYyf7vBrTIECsUZ0dcVFTypvPKGORWj63hb23xTiAhw96dwsbz6QsUOwMEd5I+hlUvFjJolMBNKjQFRnzag4YX3eWoBe53KSXXNoWK5AqQD7CUhkeBu1Mya7tLqrNZMrgmdTTXr3XG41Fgq/13swueMtzoWkcRVH/YsE4AfPXDniF8g2U+gqvPLnIA5WDCqUAeC+jyq+1+MWEWJ1wDInrHWOe96aqcWVfRnZOqJj2+UDgkRqDkr5VUaqNIraJoUM1YwQVOLpi3aZuCEk0QyZxswsQOa5jkBTuQ4VFnJLGGOWDmFFXgsNP2DPThBhFncvpQIDAQAB",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "commands": {
+    "add-current-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+D",
+        "mac": "Alt+Shift+D"
+      },
+      "description": "__MSG_commandAdd__"
+    }
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "search",
+    "favicon",
+    "contextMenus",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.bing.com/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "externally_connectable": {
+    "matches": [
+      "https://tydo.page/*",
+      "https://tabix.web.app/*"
+    ]
+  }
+}

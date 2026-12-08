@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-i18n="app.title">Нова вкладка</title>
+  <script src="theme-boot.js"></script>
+  <link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <div id="wall" aria-hidden="true"><div id="wall-img"></div><div id="wall-dim"></div></div>
+  <a id="wall-credit" target="_blank" rel="noopener" hidden></a>
+
+  <div class="page">
+    <div class="topbar">
+    <a id="weather" class="pill" href="#" target="_self" hidden>
+      <span id="w-icon" class="w-icon" aria-hidden="true"></span>
+      <span id="w-temp" class="w-temp">…</span>
+      <span id="w-city" class="w-city"></span>
+    </a>
+    <form id="search" role="search" autocomplete="off">
+      <span class="mi" data-mi="search" data-size="20"></span>
+      <input id="q" type="search" placeholder="Шукати в інтернеті" aria-label="Шукати в інтернеті" data-i18n-attr="placeholder:search.placeholder; aria-label:search.placeholder">
+    </form>
+    </div>
+
+    <main id="grid" aria-label="Плитки" data-i18n-attr="aria-label:grid.label"></main>
+
+    <p id="edit-hint" hidden data-i18n="edit.hint">Перетягуйте плитки або переставляйте стрілками, щоб змінити порядок · натисніть на плитку, щоб змінити назву, адресу чи значок</p>
+  </div>
+
+
+  <!-- Панель tydo схована за краєм екрана; стрілка біля краю висуває її при наведенні.
+       Значки від краю: налаштування, про tydo, шпалери, редагування, додавання (останнє — якщо «+» не в сітці) -->
+  <button type="button" id="menu-handle" aria-label="Показати панель tydo" data-i18n-attr="aria-label:menu.show" aria-controls="controls"><span class="mi" data-mi="chev-left" data-size="18"></span></button>
+  <nav id="controls" aria-label="Панель tydo" data-i18n-attr="aria-label:menu.label">
+    <button type="button" id="btn-done" class="ctl done" hidden data-i18n="edit.done">Готово</button>
+    <div class="tools" id="tools">
+      <button type="button" class="ctl tool" id="t-add" title="Додати плитку" aria-label="Додати плитку" data-i18n-attr="title:menu.add; aria-label:menu.add"><span class="mi" data-mi="add" data-size="22"></span></button>
+      <button type="button" class="ctl tool" id="t-edit" title="Редагувати плитки" aria-label="Редагувати плитки" data-i18n-attr="title:menu.edit; aria-label:menu.edit"><span class="mi" data-mi="edit" data-size="22"></span></button>
+      <button type="button" class="ctl tool" id="t-wall" aria-haspopup="dialog" aria-controls="wallpapers" title="Шпалери" aria-label="Шпалери" data-i18n-attr="title:settings.wallpaper; aria-label:settings.wallpaper"><span class="mi" data-mi="photo" data-size="22"></span></button>
+      <button type="button" class="ctl tool" id="t-about" title="Про tydo" aria-label="Про tydo" aria-haspopup="dialog" aria-controls="about" data-i18n-attr="title:settings.about; aria-label:settings.about"><span class="mi" data-mi="info" data-size="22"></span></button>
+      <button type="button" class="ctl tool" id="t-settings" title="Налаштування" aria-label="Налаштування" data-i18n-attr="title:menu.settings; aria-label:menu.settings"><span class="mi" data-mi="settings" data-size="22"></span></button>
+    </div>
+  </nav>
+
+  <!-- Шпалери -->
+  <dialog id="wallpapers" aria-labelledby="wall-title">
+    <form method="dialog" class="sheet">
+      <header class="sheet-head">
+        <h2 id="wall-title" data-i18n="settings.wallpaper">Шпалери</h2>
+        <button class="x" value="close" aria-label="Закрити" data-i18n-attr="aria-label:common.close"><span class="mi" data-mi="close" data-size="18"></span></button>
+      </header>
+      <section>
+        <div class="seg wide three" id="wall-kind" role="tablist"></div>
+        <p class="wall-note" id="wall-note" data-i18n="wall.textureNote" hidden>Невелика картинка повторюється по всьому екрану, як плитка на підлозі.</p>
+        <div id="walls" class="walls"></div>
+        <input id="wall-file" type="file" accept="image/*" hidden>
+        <input id="tex-file" type="file" accept="image/*" hidden>
+        <div class="group" id="wall-adjust">
+          <div class="row"><span data-i18n="settings.blur">Розмиття</span><div class="seg" id="s-blur" data-key="blur"></div></div>
+          <div class="row"><span data-i18n="settings.dim">Затемнення</span><div class="seg" id="s-dim" data-key="dim"></div></div>
+        </div>
+      </section>
+    </form>
+  </dialog>
+
+  <!-- Про tydo -->
+  <dialog id="about" aria-labelledby="about-title">
+    <form method="dialog" class="sheet about">
+      <header class="sheet-head">
+        <h2 id="about-title" data-i18n="settings.about">Про tydo</h2>
+        <button class="x" value="close" aria-label="Закрити" data-i18n-attr="aria-label:common.close"><span class="mi" data-mi="close" data-size="18"></span></button>
+      </header>
+
+      <div class="about-hero">
+        <img src="icons/icon128.png" width="72" height="72" alt="">
+        <b>tydo</b>
+        <span data-i18n="about.tagline">Під рукою лише потрібне.</span>
+      </div>
+
+      <section>
+        <div class="group">
+          <div class="row tall"><span class="two"><span><span data-i18n="about.version">Версія</span> <span id="about-ver"></span></span><small id="update-status" aria-live="polite"></small></span>
+            <button type="button" class="soft" id="b-update" data-i18n="update.check">Перевірити оновлення</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="group links">
+          <a class="link-row" href="https://tydo.page/" target="_blank" rel="noopener" data-i18n-attr="href:link.site"><span class="mi" data-mi="globe" data-size="20"></span><span data-i18n="settings.site">Сайт tydo</span><span class="mi chev" data-mi="chev-right" data-size="18"></span></a>
+          <a class="link-row" href="https://tydo.page/news" target="_blank" rel="noopener" data-i18n-attr="href:link.news"><span class="mi" data-mi="news" data-size="20"></span><span data-i18n="about.news">Що нового</span><span class="mi chev" data-mi="chev-right" data-size="18"></span></a>
+          <a class="link-row" href="https://tydo.page/contact" target="_blank" rel="noopener" data-i18n-attr="href:link.contact"><span class="mi" data-mi="mail" data-size="20"></span><span data-i18n="settings.feedback">Написати нам</span><span class="mi chev" data-mi="chev-right" data-size="18"></span></a>
+          <a class="link-row" href="https://tydo.page/privacy" target="_blank" rel="noopener" data-i18n-attr="href:link.privacy"><span class="mi" data-mi="lock" data-size="20"></span><span data-i18n="settings.privacy">Приватність</span><span class="mi chev" data-mi="chev-right" data-size="18"></span></a>
+        </div>
+      </section>
+
+      <section>
+        <h3 data-i18n="settings.support">Підтримати автора</h3>
+        <div class="group">
+          <div class="row tall"><small class="support-note" data-i18n="settings.supportNote">Найкраща підтримка: зірка на GitHub, відгук або посилання друзям</small>
+            <span class="btns">
+              <a class="soft btn-link" href="https://github.com/Shkrabaliuk/tydo" target="_blank" rel="noopener"><span class="mi" data-mi="star" data-size="16"></span> GitHub</a>
+              <button type="button" class="soft" id="b-share" data-i18n="settings.share">Поділитися</button>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <p class="about-note"><span data-i18n="settings.weatherCredit">Дані про погоду:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>
+    </form>
+  </dialog>
+
+  <!-- Налаштування -->
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog" class="sheet">
+      <header class="sheet-head">
+        <h2 id="settings-title" data-i18n="settings.title">Налаштування</h2>
+        <button class="x" value="close" aria-label="Закрити" data-i18n-attr="aria-label:common.close"><span class="mi" data-mi="close" data-size="18"></span></button>
+      </header>
+
+      <section>
+        <h3 data-i18n="settings.look">Вигляд</h3>
+        <div class="group">
+          <div class="row"><span data-i18n="settings.theme">Тема</span><div class="seg" id="s-theme" data-key="theme"></div></div>
+          <div class="row"><span data-i18n="settings.lang">Мова</span><div class="seg" id="s-lang" data-key="lang"></div></div>
+        </div>
+      </section>
+
+      <section>
+        <h3 data-i18n="settings.tiles">Плитки</h3>
+        <div class="group">
+          <div class="row"><span data-i18n="settings.columns">Плиток у ряд</span><div class="seg" id="s-cols" data-key="columns"></div></div>
+          <div class="row"><span data-i18n="settings.width">Ширина сітки</span><div class="seg" id="s-width" data-key="width"></div></div>
+          <div class="row"><span data-i18n="settings.gap">Відступи між плитками</span><div class="seg" id="s-gap" data-key="gap"></div></div>
+          <label class="row"><span data-i18n="settings.labels">Назви під плитками</span><input id="s-labels" type="checkbox" class="switch"></label>
+          <div class="row"><span data-i18n="settings.openIn">Відкривати сайт</span><div class="seg" id="s-openin" data-key="openIn"></div></div>
+        </div>
+      </section>
+
+      <section>
+        <h3 data-i18n="settings.screen">На екрані</h3>
+        <div class="group">
+          <label class="row"><span data-i18n="settings.search">Рядок пошуку</span><input id="s-search" type="checkbox" class="switch"></label>
+          <label class="row"><span data-i18n="settings.weather">Погода</span><input id="s-weather" type="checkbox" class="switch"></label>
+          <div class="row city-row weather-only sub">
+            <span data-i18n="settings.city">Місто</span>
+            <div class="city-box">
+              <input id="s-city" type="text" placeholder="Почніть вводити назву" autocomplete="off" aria-label="Місто для погоди" data-i18n-attr="placeholder:settings.cityPlaceholder; aria-label:settings.cityLabel">
+              <ul id="s-city-list" class="city-list" hidden></ul>
+            </div>
+          </div>
+          <label class="row weather-only sub"><span data-i18n="settings.cityName">Назва міста поруч із температурою</span><input id="s-city-name" type="checkbox" class="switch"></label>
+          <div class="row"><span data-i18n="settings.addAt">Кнопка «Додати плитку»</span><div class="seg" id="s-addat" data-key="addAt"></div></div>
+          <div class="row tall">
+            <span class="two"><span data-i18n="settings.menu">Панель tydo</span><small id="corner-name"></small></span>
+            <div id="s-corner" class="corners"></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h3 data-i18n="settings.account">Акаунт і синхронізація</h3>
+        <div class="group" id="account"></div>
+      </section>
+
+    </form>
+  </dialog>
+
+  <!-- Редагування плитки -->
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form class="sheet" id="editor-form">
+      <header class="sheet-head">
+        <h2 id="editor-title">Редагувати плитку</h2>
+        <button type="button" class="x" id="e-close" aria-label="Закрити" data-i18n-attr="aria-label:common.close"><span class="mi" data-mi="close" data-size="18"></span></button>
+      </header>
+
+      <div id="e-gallery" hidden>
+        <input id="e-gsearch" type="search" placeholder="Пошук серед популярних сайтів" aria-label="Пошук серед популярних сайтів" data-i18n-attr="placeholder:editor.gallerySearch; aria-label:editor.gallerySearch" autocomplete="off">
+        <div id="e-ggrid" class="ggrid"></div>
+      </div>
+
+      <div class="preview-wrap">
+        <div id="e-preview" class="icon big"></div>
+        <span id="e-preview-name" class="preview-name"></span>
+      </div>
+
+      <div class="group">
+        <label class="row field"><span data-i18n="editor.name">Назва</span><input id="e-name" type="text" placeholder="Назва сайту" data-i18n-attr="placeholder:editor.namePlaceholder"></label>
+        <label class="row field"><span data-i18n="editor.url">Адреса</span><input id="e-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://…" required><button type="button" class="soft" id="e-paste" hidden data-i18n="editor.paste">Вставити</button></label>
+      </div>
+
+      <section>
+        <h3 data-i18n="editor.icon">Значок</h3>
+        <div class="seg wide" id="e-src">
+          <button type="button" data-v="preset" data-i18n="editor.srcPreset">Готова плитка</button>
+          <button type="button" data-v="site" data-i18n="editor.srcSite">З сайту</button>
+          <button type="button" data-v="custom" data-i18n="editor.srcCustom">Своє зображення</button>
+        </div>
+        <div id="e-site" class="group pad">
+          <p class="note" id="e-site-note">Іконка береться з сайту, колір плитки підбирається під неї.</p>
+          <div class="swatches"><span class="muted" data-i18n="editor.color">Колір</span><div id="e-swatches"></div></div>
+        </div>
+        <div id="e-custom" hidden>
+          <label class="drop" id="e-drop">
+            <span class="mi" data-mi="upload" data-size="28"></span>
+            <b data-i18n="editor.drop">Перетягніть зображення або натисніть, щоб вибрати</b>
+            <small data-i18n="editor.dropHint">PNG, JPG, SVG, WebP · найкраще 1000×600 (5:3)</small>
+            <input id="e-file" type="file" accept="image/*" hidden>
+          </label>
+        </div>
+      </section>
+
+      <footer class="sheet-foot">
+        <button type="button" class="danger" id="e-delete" data-i18n="editor.delete">Видалити плитку</button>
+        <span class="btns">
+          <button type="button" class="soft gray" id="e-cancel" data-i18n="common.cancel">Скасувати</button>
+          <button type="submit" class="primary" data-i18n="common.save">Зберегти</button>
+        </span>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="sr-live" class="sr-only" aria-live="polite"></div>
+  <div id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo" data-i18n="common.undo">Повернути</button></div>
+
+  <script src="platform.js"></script>
+  <script src="material.js"></script>
+  <script src="i18n.js"></script>
+  <script src="util.js"></script>
+  <script src="presets.js"></script>
+  <script src="storage.js"></script>
+  <script src="settings.js"></script>
+  <script src="wallpaper.js"></script>
+  <script src="icons.js"></script>
+  <script src="weather.js"></script>
+  <script src="potd.js"></script>
+  <script src="cloud.js" data-firebase="vendor/firebase.js"></script>
+  <script src="newtab.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+'use strict';
+/* =========================================================
+   tydo — шов платформи (ADR 0008).
+
+   Єдине місце, яке знає, де працює tydo: як розширення браузера
+   чи як вебверсія на tabix.web.app. Решта модулів звертаються
+   лише сюди й ніколи — до chrome.* напряму (крім background.js,
+   який існує тільки в розширенні).
+
+   Інтерфейс (TabixPlatform):
+     kind                    — 'extension' | 'web'
+     id                      — ID розширення (null у вебверсії)
+     version                 — версія tydo
+     storage.sync / .local   — get(keys) / set(obj) / remove(keys), як chrome.storage
+     storage.onChanged(fn)   — fn(changes, 'sync' | 'local'), також зі змін в інших вкладках
+     search(text)            — шукає пошуковиком браузера; false, якщо платформа не вміє
+     faviconUrl(url, size)   — значок сайту з кешу браузера або null
+     openTab(url)            — відкрити адресу в новій вкладці
+
+   Адаптери: розширення (chrome.*) і вебверсія (localStorage).
+   Новий браузер (Firefox, Safari) = новий адаптер тут.
+   ========================================================= */
+const TabixPlatform = (() => {
+  const g = globalThis;
+  const c = g.chrome;
+
+  // ---------- Розширення ----------
+  if (c && c.runtime && c.runtime.id && c.storage && c.storage.sync) {
+    return {
+      kind: 'extension',
+      id: c.runtime.id,
+      version: c.runtime.getManifest().version,
+      storage: { sync: c.storage.sync, local: c.storage.local, onChanged: (fn) => c.storage.onChanged.addListener(fn) },
+      search(text) {
+        if (!c.search || !c.search.query) return false;
+        c.search.query({ text, disposition: 'CURRENT_TAB' });
+        return true;
+      },
+      faviconUrl(url, size) { return c.runtime.getURL('/_favicon/') + '?pageUrl=' + encodeURIComponent(url) + '&size=' + size; },
+      openTab(url) { c.tabs.create({ url }); }
+    };
+  }
+
+  // ---------- Вебверсія: сховище на localStorage ----------
+  // Ключі 'tabix:<sync|local>:<ключ>' — ті самі, що й до появи цього модуля.
+  const listeners = new Set();
+  const PREFIX = 'tabix:';
+  function area(name) {
+    const key = (k) => PREFIX + name + ':' + k;
+    const read = (k) => { const v = localStorage.getItem(key(k)); return v === null ? undefined : JSON.parse(v); };
+    const allKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(PREFIX + name + ':')).map((k) => k.slice((PREFIX + name + ':').length));
+    const emit = (changes) => { if (Object.keys(changes).length) listeners.forEach((fn) => fn(changes, name)); };
+    return {
+      async get(keys) {
+        const out = {};
+        const list = keys == null ? allKeys() : typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+        for (const k of list) { const v = read(k); if (v !== undefined) out[k] = v; }
+        return out;
+      },
+      async set(obj) {
+        const changes = {};
+        for (const [k, v] of Object.entries(obj)) {
+          const old = read(k);
+          try { localStorage.setItem(key(k), JSON.stringify(v)); } catch { throw new Error('quota'); }
+          changes[k] = { oldValue: old, newValue: v };
+        }
+        emit(changes);
+      },
+      async remove(keys) {
+        const changes = {};
+        for (const k of (Array.isArray(keys) ? keys : [keys])) {
+          const old = read(k);
+          localStorage.removeItem(key(k));
+          if (old !== undefined) changes[k] = { oldValue: old };
+        }
+        emit(changes);
+      }
+    };
+  }
+  // зміни з інших вкладок цього ж браузера
+  if (g.addEventListener) g.addEventListener('storage', (e) => {
+    if (!e.key || !e.key.startsWith(PREFIX)) return;
+    const [, name, ...rest] = e.key.split(':');
+    const changes = { [rest.join(':')]: { oldValue: e.oldValue && JSON.parse(e.oldValue), newValue: e.newValue && JSON.parse(e.newValue) } };
+    listeners.forEach((fn) => fn(changes, name));
+  });
+  const meta = g.document && g.document.querySelector('meta[name="tabix-version"]');
+  return {
+    kind: 'web',
+    id: null,
+    version: meta ? meta.content : '',
+    storage: { sync: area('sync'), local: area('local'), onChanged: (fn) => listeners.add(fn) },
+    search() { return false; },
+    faviconUrl() { return null; },
+    openTab(url) { g.open(url, '_blank', 'noopener'); }
+  };
+})();
+if (typeof window !== 'undefined') window.TabixPlatform = TabixPlatform;

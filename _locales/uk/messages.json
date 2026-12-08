@@ -1,0 +1,6 @@
+{
+  "name": { "message": "tydo — нова вкладка" },
+  "description": { "message": "Стартова сторінка зі зручними плитками ваших сайтів, пошуком і погодою." },
+  "actionTitle": { "message": "Додати цю сторінку в tydo" },
+  "commandAdd": { "message": "Додати поточну сторінку в tydo" }
+}

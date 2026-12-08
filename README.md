@@ -1,4 +1,9 @@
-# tydo
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/tydo-logo-dark.svg">
+    <img src=".github/tydo-logo.svg" alt="tydo" height="56">
+  </picture>
+</p>
 
 Нова вкладка браузера з плитками ваших сайтів, рядком пошуку й погодою.
 Розширення для Chrome, Edge, Brave і Vivaldi на Windows, macOS і Linux.
@@ -7,7 +12,7 @@
 
 ## Встановлення
 
-Найпростіше поставити з магазину, тоді розширення оновлюється само:
+З магазину, тоді розширення оновлюється само:
 
 - [Chrome Web Store](https://chromewebstore.google.com/detail/pjifdnifhfhiipfcajbpahmlncbncalc): Chrome, Brave, Vivaldi
 - [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kfcibabjpjkilojbimfcceicgdjcgphl): Microsoft Edge
@@ -19,7 +24,7 @@
 3. Увімкніть «Режим розробника».
 4. Натисніть «Завантажити розпаковане розширення» і виберіть папку `tydo`, де лежить `manifest.json`.
 
-Щоб оновити ручну копію, розпакуйте новий архів поверх старої папки й натисніть «Оновити» на картці розширення. Плитки зберігаються в браузері, тож нікуди не зникнуть.
+Щоб оновити ручну копію, розпакуйте новий архів поверх старої папки й натисніть «Оновити» на картці розширення. Плитки нікуди не дінуться: вони живуть у браузері.
 
 ## Що вміє
 

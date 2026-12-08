@@ -1,6 +1,6 @@
 {
   "name": { "message": "tydo — New Tab" },
-  "description": { "message": "A start page with handy tiles for your sites, search and weather." },
+  "description": { "message": "A new tab with tiles for your sites, search and weather." },
   "actionTitle": { "message": "Add this page to tydo" },
   "commandAdd": { "message": "Add the current page to tydo" }
 }

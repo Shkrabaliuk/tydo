@@ -41,6 +41,10 @@
 
 Питання, ідеї й помилки: [tydo.page/contact](https://tydo.page/contact).
 
+## Ліцензія
+
+Усі права захищено. Код можна переглядати, а розширення встановлювати для себе. Копіювати, поширювати й публікувати змінені версії без дозволу автора не можна. Подробиці у файлі [LICENSE](LICENSE).
+
 ---
 
 ## English
@@ -52,5 +56,7 @@ A new tab for your browser with tiles for your sites, a search bar and the weath
 **Install by hand:** download `tydo.zip` from the [latest release](https://github.com/Shkrabaliuk/tydo/releases/latest), unzip it into a permanent folder, open your browser’s extensions page, turn on Developer mode, click Load unpacked and choose the `tydo` folder.
 
 More on [tydo.page](https://tydo.page/en/). Feedback: [tydo.page/en/contact](https://tydo.page/en/contact).
+
+**License:** all rights reserved. You may read the code and install the extension for yourself; copying, redistributing or publishing modified versions needs the author’s permission. See [LICENSE](LICENSE).
 
 Third-party code: Firebase JS SDK (Apache 2.0), see `vendor/firebase.LICENSES.txt`. Brand marks on preset tiles belong to their owners and are used only to identify those sites.

@@ -1,0 +1,39 @@
+tydo
+Copyright (c) 2026 Yaroslav Shkrabaliuk. All rights reserved.
+
+You may download tydo from this repository and install it in your own
+browser for personal use.
+
+Without the author's written permission you may not copy, redistribute
+or sell the code, publish modified versions of it, or upload it to
+extension stores.
+
+The source is published so that anyone can read it and check what the
+extension does. Reading it does not grant any other rights.
+
+Third-party code in vendor/ keeps its own licenses
+(see vendor/firebase.LICENSES.txt). Brand marks on preset tiles belong
+to their owners.
+
+Contact: support@tydo.page
+
+---
+
+tydo
+© 2026 Ярослав Шкрабалюк. Усі права захищено.
+
+Ви можете завантажити tydo з цього репозиторію й встановити у свій
+браузер для особистого користування.
+
+Без письмового дозволу автора заборонено копіювати, поширювати чи
+продавати код, публікувати змінені версії або викладати його в магазини
+розширень.
+
+Код відкрито для перегляду, щоб кожен міг перевірити, що робить
+розширення. Перегляд не дає інших прав.
+
+Сторонній код у теці vendor/ має власні ліцензії
+(див. vendor/firebase.LICENSES.txt). Знаки брендів на готових плитках
+належать їхнім власникам.
+
+Зв'язок: support@tydo.page

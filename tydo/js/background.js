@@ -2,7 +2,8 @@
 /* tydo — фоновий скрипт: додавання сторінок у tydo
    (кнопка на панелі, контекстне меню, гаряча клавіша Alt+Shift+D, на Mac ⌥⇧D) */
 
-importScripts('platform.js', 'i18n.js', 'util.js', 'storage.js');
+// у Chrome це service worker; у Firefox — фонова сторінка, куди ці файли вже підключено маніфестом
+if (typeof importScripts === 'function') importScripts('platform.js', 'i18n.js', 'util.js', 'storage.js');
 const tr = TabixI18n.t;
 
 // мова фонових підписів — та сама, що вибрана в налаштуваннях tydo
@@ -21,14 +22,27 @@ chrome.runtime.onStartup.addListener(syncLang);
 chrome.runtime.onInstalled.addListener(syncLang);
 
 /* Сторінка входу на tydo.page (і стара адреса tabix.web.app) передає облікові дані Google */
-chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
-  if (!['https://tydo.page', 'https://tabix.web.app'].includes(sender.origin) || !msg || msg.type !== 'tabix-auth') return;
-  if (typeof msg.idToken !== 'string' && typeof msg.accessToken !== 'string') return;
+const AUTH_ORIGINS = ['https://tydo.page', 'https://tabix.web.app'];
+function takeCred(msg, tab, sendResponse) {
+  if (!msg || msg.type !== 'tabix-auth') return false;
+  if (typeof msg.idToken !== 'string' && typeof msg.accessToken !== 'string') return false;
   chrome.storage.local.set({ pendingCred: { idToken: msg.idToken || null, accessToken: msg.accessToken || null, t: Date.now() } }).then(() => {
     sendResponse({ ok: true });
-    if (sender.tab) setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 1800);
+    if (tab) setTimeout(() => chrome.tabs.remove(tab.id).catch(() => {}), 1800);
   });
   return true;
+}
+// Chrome і Edge: сторінка входу пише напряму (externally_connectable)
+if (chrome.runtime.onMessageExternal) chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
+  if (!AUTH_ORIGINS.includes(sender.origin)) return;
+  return takeCred(msg, sender.tab, sendResponse);
+});
+// Firefox: externally_connectable немає, тож вхід передає auth-relay.js, вбудований лише в tydo.page/auth
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !sender.url) return;
+  let u; try { u = new URL(sender.url); } catch { return; }
+  if (!AUTH_ORIGINS.includes(u.origin) || !u.pathname.startsWith('/auth')) return;
+  return takeCred(msg, sender.tab, sendResponse);
 });
 
 chrome.action.onClicked.addListener((tab) => addFromTab(tab));

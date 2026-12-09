@@ -227,7 +227,10 @@ const TabixCloud = (() => {
         });
         return;
       }
-      P.openTab(`${TABIX_SITE}/auth?ext=${P.id}&lang=${TabixI18n.lang}`);
+      // Firefox спершу питає згоду на синхронізацію (email, вхід, плитки)
+      P.dataConsent(['personallyIdentifyingInfo', 'authenticationInfo', 'bookmarksInfo']).then((ok) => {
+        if (ok) P.openTab(`${TABIX_SITE}/auth?ext=${encodeURIComponent(P.id)}&lang=${TabixI18n.lang}`);
+      });
     },
     async signOut() {
       if (FB) await FB.signOut(auth);

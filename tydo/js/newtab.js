@@ -8,20 +8,20 @@
 
 const tr = TabixI18n.t; // переклад рядка: tr('ключ', { змінні })
 // Значки в розмітці: <span class="mi" data-mi="назва" data-size="20"> → SVG з material.js
-document.querySelectorAll('[data-mi]').forEach((el) => { el.innerHTML = TabixMaterial.svg(el.dataset.mi, Number(el.dataset.size) || 20); });
+document.querySelectorAll('[data-mi]').forEach((el) => { setSvg(el, TabixMaterial.svg(el.dataset.mi, Number(el.dataset.size) || 20)); });
 
 // Стартовий набір плиток для нового користувача — під мову інтерфейсу.
 function defaultBookmarks() {
   const uk = TabixI18n.lang === 'uk';
   return [
+    ['tydo', 'https://tydo.page/'],
     ['Gmail', 'https://mail.google.com'],
     [uk ? 'Google Диск' : 'Google Drive', 'https://drive.google.com'],
     [uk ? 'Календар' : 'Calendar', 'https://calendar.google.com'],
     ['GitHub', 'https://github.com'],
     ['YouTube', 'https://www.youtube.com'],
     uk ? ['Дія', 'https://diia.gov.ua'] : ['Wikipedia', 'https://www.wikipedia.org'],
-    ['Claude', 'https://claude.ai'],
-    ['Cloudflare', 'https://dash.cloudflare.com']
+    ['Claude', 'https://claude.ai']
   ].map(([name, url]) => ({ id: uid(), name, url, icon: 'site', bg: 'auto', image: null, auto: null }));
 }
 
@@ -82,7 +82,7 @@ function render() {
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'del';
     del.setAttribute('aria-label', tr('tile.delete', { name: b.name || hostOf(b.url) }));
-    del.innerHTML = TabixMaterial.svg('remove', 16);
+    setSvg(del, TabixMaterial.svg('remove', 16));
     del.addEventListener('click', () => removeBookmark(b.id));
 
     cell.addEventListener('pointerdown', (e) => startDrag(e, cell, b));
@@ -95,7 +95,7 @@ function render() {
   const add = document.createElement('button');
   add.type = 'button'; add.className = 'add';
   add.setAttribute('aria-label', tr('menu.add'));
-  add.innerHTML = TabixMaterial.svg('add', 40);
+  setSvg(add, TabixMaterial.svg('add', 40));
   add.addEventListener('click', () => openEditor(null));
   if (settings.addAt === 'grid' || !bookmarks.length) grid.append(add); // порожня сітка завжди має «+»
   $('#t-add').hidden = settings.addAt !== 'menu';
@@ -471,7 +471,7 @@ function syncSettingsUi() {
     const t = document.createElement('span');
     t.className = 'thumb';
     const th = TabixWallpaper.thumb(k, { photo, custom: customWallpaper, texture: customTexture }, document.documentElement.dataset.theme === 'dark');
-    if (th.icon) t.innerHTML = TabixMaterial.svg(th.icon, 28); else t.style.background = th.background;
+    if (th.icon) setSvg(t, TabixMaterial.svg(th.icon, 28)); else t.style.background = th.background;
     if (k === 'potd') { t.dataset.potd = '1'; if (!photo) loadPhoto(); }
     const n = document.createElement('span');
     n.textContent = tr(own ? (k === 'texture' ? 'wall.textureChange' : 'wall.customChange') : w.name);
@@ -539,9 +539,9 @@ $('#tex-file').addEventListener('change', async (e) => {
 /* ---------- Про tydo ---------- */
 $('#about-ver').textContent = TabixPlatform.version;
 
-// Перевірка оновлення: порівнюємо свою версію з manifest.json у репозиторії (звідти береться архів для встановлення).
-// Вебверсія завжди найновіша, тож кнопка там не потрібна.
-const UPDATE_URL = 'https://raw.githubusercontent.com/Shkrabaliuk/tabix/main/manifest.json';
+// Перевірка оновлення: порівнюємо свою версію з tydo.page/version.json — це версія, яка вже є в магазинах
+// (сайт збирає файл із site-src/config.json → storeVersion). Вебверсія завжди найновіша, тож кнопка там не потрібна.
+const UPDATE_URL = 'https://tydo.page/version.json';
 $('#b-update').hidden = TabixPlatform.kind !== 'extension';
 $('#b-update').addEventListener('click', async () => {
   const btn = $('#b-update'), status = $('#update-status');
@@ -703,7 +703,7 @@ function renderAccount(st) {
 }
 function syncWallThumbs() {
   const t = document.querySelector('.thumb[data-potd]');
-  if (t && photo) { t.innerHTML = ''; t.style.background = `#1c1c1e center / cover no-repeat url("${photo.thumb}")`; }
+  if (t && photo) { t.replaceChildren(); t.style.background = `#1c1c1e center / cover no-repeat url("${photo.thumb}")`; }
 }
 setInterval(() => { if (lastStatus && settingsDlg.open) renderAccount(lastStatus); }, 30000);
 

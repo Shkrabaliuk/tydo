@@ -16,9 +16,11 @@
      search(text)            — шукає пошуковиком браузера; false, якщо платформа не вміє
      faviconUrl(url, size)   — значок сайту з кешу браузера або null
      openTab(url)            — відкрити адресу в новій вкладці
+     dataConsent(types)      — Promise<boolean>: згода Firefox на передачу даних (інде завжди true)
 
    Адаптери: розширення (chrome.*) і вебверсія (localStorage).
-   Новий браузер (Firefox, Safari) = новий адаптер тут.
+   Firefox працює через той самий адаптер розширення: chrome.* там є,
+   бракує лише кешу значків (_favicon), тож faviconUrl повертає null.
    ========================================================= */
 const TabixPlatform = (() => {
   const g = globalThis;
@@ -26,18 +28,29 @@ const TabixPlatform = (() => {
 
   // ---------- Розширення ----------
   if (c && c.runtime && c.runtime.id && c.storage && c.storage.sync) {
+    const HAS_FAVICON = (c.runtime.getManifest().permissions || []).includes('favicon');
+    const FIREFOX = !!(c.runtime.getManifest().browser_specific_settings || {}).gecko;
     return {
       kind: 'extension',
       id: c.runtime.id,
       version: c.runtime.getManifest().version,
       storage: { sync: c.storage.sync, local: c.storage.local, onChanged: (fn) => c.storage.onChanged.addListener(fn) },
       search(text) {
-        if (!c.search || !c.search.query) return false;
-        c.search.query({ text, disposition: 'CURRENT_TAB' });
-        return true;
+        if (!c.search) return false;
+        if (c.search.query) { c.search.query({ text, disposition: 'CURRENT_TAB' }); return true; }
+        if (c.search.search) { c.search.search({ query: text }); return true; } // старіший Firefox
+        return false;
       },
-      faviconUrl(url, size) { return c.runtime.getURL('/_favicon/') + '?pageUrl=' + encodeURIComponent(url) + '&size=' + size; },
-      openTab(url) { c.tabs.create({ url }); }
+      // кеш значків _favicon є лише в Chromium; у Firefox значок береться із самого сайту (як у вебверсії)
+      faviconUrl(url, size) { return HAS_FAVICON ? c.runtime.getURL('/_favicon/') + '?pageUrl=' + encodeURIComponent(url) + '&size=' + size : null; },
+      openTab(url) { c.tabs.create({ url }); },
+      // Firefox: згода на передачу даних (data_collection у маніфесті Firefox).
+      // Викликати першим рядком обробника кліку, бо Firefox вимагає дії користувача.
+      // У Chrome і Edge такої системи немає, тож відповідь завжди «так».
+      dataConsent(types) {
+        if (!c.permissions || !c.permissions.request || !FIREFOX) return Promise.resolve(true);
+        return c.permissions.request({ data_collection: types }).catch(() => false);
+      }
     };
   }
 
@@ -91,6 +104,7 @@ const TabixPlatform = (() => {
     version: meta ? meta.content : '',
     storage: { sync: area('sync'), local: area('local'), onChanged: (fn) => listeners.add(fn) },
     search() { return false; },
+    dataConsent() { return Promise.resolve(true); },
     faviconUrl() { return null; },
     openTab(url) { g.open(url, '_blank', 'noopener'); }
   };

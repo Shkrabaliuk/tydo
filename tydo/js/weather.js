@@ -64,7 +64,7 @@ async function update(settings) {
     const label = tr('wmo.' + (w.weather_code in WMO ? w.weather_code : 3));
     const t = Math.round(w.temperature_2m), f = Math.round(w.apparent_temperature);
     const fmt = (n) => (n < 0 ? '−' + Math.abs(n) : String(n)) + '°';
-    $('#w-icon').innerHTML = weatherSvg(kind, w.is_day === 1);
+    setSvg($('#w-icon'), weatherSvg(kind, w.is_day === 1));
     $('#w-icon').dataset.kind = kind;
     $('#w-temp').textContent = fmt(t);
     el.title = `${c.name} · ${label} · ${tr('weather.feels', { t: fmt(f) })}`;
@@ -103,11 +103,19 @@ function pickCity(c) {
   cityInput.value = c.name; cityInput.blur();
   onPick(city);
 }
+// Firefox: місто, яке людина шукає, — це її місце; спершу питаємо згоду (у Chrome і Edge одразу «так»)
+let cityConsent = null;
+const askCityConsent = () => {
+  if (cityConsent === null) cityConsent = TabixPlatform.dataConsent(['locationInfo']).then((ok) => { if (!ok) { cityConsent = null; cityInput.blur(); } return ok; });
+};
+cityInput.addEventListener('pointerdown', askCityConsent);
+cityInput.addEventListener('keydown', askCityConsent); // перехід із клавіатури (Tab)
 cityInput.addEventListener('input', () => {
   clearTimeout(cityTimer);
   const q = cityInput.value.trim();
   if (q.length < 2) { cityResults = []; renderCityList(); return; }
   cityTimer = setTimeout(async () => {
+    if (!(await (cityConsent || TabixPlatform.dataConsent(['locationInfo'])))) return;
     try {
       const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${TabixI18n.lang}&format=json`);
       const d = await r.json();

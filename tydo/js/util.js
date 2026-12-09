@@ -21,6 +21,15 @@ function normalizeUrl(u) {
 }
 
 /* Чи версія a новіша за b: '0.10.0' > '0.9.3' (порівнюємо числа, а не рядки) */
+// Вставити наш власний SVG (значки з material.js, погода) без innerHTML:
+// розбираємо як SVG-документ і переносимо вузол. Так вимагають рецензенти Firefox Add-ons.
+function setSvg(el, svg) {
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const node = doc.documentElement;
+  if (!node || node.nodeName !== 'svg') { el.replaceChildren(); return; }
+  el.replaceChildren(document.importNode(node, true));
+}
+
 function isNewerVersion(a, b) {
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {

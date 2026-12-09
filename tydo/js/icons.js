@@ -132,7 +132,8 @@ function drawPreset(el, p, bg) {
     // а колір береться з color (currentColor), як і раніше.
     const g = document.createElement('span');
     g.className = 'glyph';
-    g.style.setProperty('--glyph', `url("${p.glyph}")`);
+    // адреса абсолютна: відносна в CSS-змінній рахувалася б від css/newtab.css, а не від сторінки
+    g.style.setProperty('--glyph', `url("${new URL(p.glyph, document.baseURI).href}")`);
     el.append(g);
   } else {
     const t = document.createElement('span');

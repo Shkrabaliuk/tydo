@@ -3,14 +3,14 @@
   "name": "__MSG_name__",
   "default_locale": "en",
   "short_name": "tydo",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "__MSG_description__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3ezNzIRiyRC0myS5KhzYkYyf7vBrTIECsUZ0dcVFTypvPKGORWj63hb23xTiAhw96dwsbz6QsUOwMEd5I+hlUvFjJolMBNKjQFRnzag4YX3eWoBe53KSXXNoWK5AqQD7CUhkeBu1Mya7tLqrNZMrgmdTTXr3XG41Fgq/13swueMtzoWkcRVH/YsE4AfPXDniF8g2U+gqvPLnIA5WDCqUAeC+jyq+1+MWEWJ1wDInrHWOe96aqcWVfRnZOqJj2+UDgkRqDkr5VUaqNIraJoUM1YwQVOLpi3aZuCEk0QyZxswsQOa5jkBTuQ4VFnJLGGOWDmFFXgsNP2DPThBhFncvpQIDAQAB",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "js/background.js"
   },
   "action": {
     "default_title": "__MSG_actionTitle__",

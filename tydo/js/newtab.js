@@ -16,8 +16,8 @@ function defaultBookmarks() {
   return [
     ['tydo', 'https://tydo.page/'],
     ['Gmail', 'https://mail.google.com'],
-    [uk ? 'Google Диск' : 'Google Drive', 'https://drive.google.com'],
-    [uk ? 'Календар' : 'Calendar', 'https://calendar.google.com'],
+    [tr('start.drive'), 'https://drive.google.com'],
+    [tr('start.calendar'), 'https://calendar.google.com'],
     ['GitHub', 'https://github.com'],
     ['YouTube', 'https://www.youtube.com'],
     uk ? ['Дія', 'https://diia.gov.ua'] : ['Wikipedia', 'https://www.wikipedia.org'],
@@ -50,6 +50,9 @@ const saveSettings = () => TabixSettings.save(settings);
    ========================================================= */
 
 function render() {
+  // сітка перемальовується повністю: запам'ятовуємо, на якій плитці (або її «−») стояв фокус, і повертаємо його
+  const ae = document.activeElement;
+  const keep = ae && grid.contains(ae) ? { id: ae.closest('.cell')?.dataset.id, del: ae.classList.contains('del'), add: ae.classList.contains('add') } : null;
   grid.textContent = '';
   for (const b of bookmarks) {
     const cell = document.createElement('div');
@@ -65,12 +68,14 @@ function render() {
 
     const icon = document.createElement('span');
     icon.className = 'icon';
+    icon.setAttribute('aria-hidden', 'true'); // на значку може бути напис («Нова пошта»): скрінрідер читає лише назву
     TabixIcons.render(icon, b, (c) => { b.auto = c; saveBookmarks(); });
 
     const label = document.createElement('span');
     label.className = 'label';
     label.textContent = b.name || hostOf(b.url);
 
+    a.setAttribute('aria-label', b.name || hostOf(b.url)); // назва читається й тоді, коли підписи вимкнено
     a.append(icon, label);
     a.addEventListener('click', (e) => {
       if (!editing) return;
@@ -99,6 +104,13 @@ function render() {
   add.addEventListener('click', () => openEditor(null));
   if (settings.addAt === 'grid' || !bookmarks.length) grid.append(add); // порожня сітка завжди має «+»
   $('#t-add').hidden = settings.addAt !== 'menu';
+  if (keep) focusTile(keep.id, keep.del, keep.add);
+}
+/* Фокус на плитку з цим id (або на її «−»); якщо такої вже немає — на «+» чи першу плитку */
+function focusTile(id, del, add) {
+  const cell = id && grid.querySelector(`.cell[data-id="${CSS.escape(id)}"]`);
+  const el = cell ? cell.querySelector(del ? '.del' : '.tile') : add ? grid.querySelector('.add') : null;
+  (el || grid.querySelector('.add') || grid.querySelector('.tile'))?.focus({ preventScroll: true });
 }
 
 /* ---------- Перетягування плиток: мишка, палець, клавіатура ---------- */
@@ -193,7 +205,11 @@ function removeBookmark(id) {
   const i = bookmarks.findIndex((x) => x.id === id);
   if (i < 0) return;
   const [b] = bookmarks.splice(i, 1);
+  const fromGrid = grid.contains(document.activeElement);
   saveBookmarks(); render();
+  // фокус на сусідню плитку, а не в нікуди: наступну, а якщо видалили останню — попередню
+  const next = bookmarks[Math.min(i, bookmarks.length - 1)];
+  if (fromGrid || !editor.open) focusTile(next && next.id, editing, !next);
   toast(tr('tile.deleted', { name: b.name || hostOf(b.url) }), () => { bookmarks.splice(i, 0, b); saveBookmarks(); render(); });
 }
 
@@ -354,6 +370,7 @@ $('#editor-form').addEventListener('submit', (e) => {
   const i = bookmarks.findIndex((x) => x.id === out.id);
   if (i >= 0) bookmarks[i] = out; else bookmarks.push(out);
   saveBookmarks(); render(); editor.close();
+  focusTile(draft.id); // фокус на збережену плитку, а не на сторінку
 });
 $('#e-url').addEventListener('input', () => $('#e-url').setCustomValidity(''));
 $('#e-cancel').addEventListener('click', () => editor.close());
@@ -399,6 +416,7 @@ function applySettings() {
   document.body.classList.toggle('has-wall', has);
   // світлий текст і темне скло — лише на темних шпалерах; на світлих усе як у звичайній світлій темі
   document.body.classList.toggle('wall-dark', has && ws.dark);
+  document.body.classList.toggle('wall-photo', has && ws.adjustable); // фото: будь-яке, тож тексту потрібна підкладка
   if (has) {
     $('#wall-img').style.background = ws.background;
     $('#wall-img').style.filter = ws.adjustable && settings.blur ? `blur(${settings.blur}px)` : 'none';
@@ -444,6 +462,18 @@ function buildSeg(el, options, key) {
   }
 }
 
+// Список, коли варіантів більше трьох і їх природно стільки (мови): перемикач із п'яти кнопок не вміщається
+function buildPick(el, options, key) {
+  el.textContent = '';
+  for (const [v, label] of options) el.append(new Option(tr(label), v));
+  el.value = String(settings[key]);
+  el.onchange = () => {
+    settings[key] = el.value;
+    saveSettings(); applySettings(); syncSettingsUi();
+    if (key === 'lang') render();
+  };
+}
+
 function syncSettingsUi() {
   // шпалери: розділи «Колір · Текстура · Зображення», у кожному свої варіанти
   if (!wallTab) wallTab = WALLPAPERS[settings.wallpaper].kind;
@@ -486,7 +516,7 @@ function syncSettingsUi() {
   buildSeg($('#s-dim'), CHOICES.dim, 'dim');
   buildSeg($('#s-cols'), CHOICES.columns, 'columns');
   buildSeg($('#s-theme'), CHOICES.theme, 'theme');
-  buildSeg($('#s-lang'), CHOICES.lang, 'lang');
+  buildPick($('#s-lang'), CHOICES.lang, 'lang');
   $('#s-weather').checked = settings.weather;
   // погоду вимкнено — ховаємо все, що її стосується
   for (const r of document.querySelectorAll('.weather-only')) r.hidden = !settings.weather;
@@ -593,7 +623,7 @@ $('#search').addEventListener('submit', (e) => {
 });
 
 /* ---------- Кнопки й клавіші ---------- */
-$('#btn-done').addEventListener('click', () => setEditing(false));
+$('#btn-done').addEventListener('click', () => { const kb = document.activeElement?.id === 'btn-done'; setEditing(false); if (kb) $('#t-edit').focus(); }); // «Готово» зникає: фокус на олівець
 
 /* Панель tydo: схована за краєм, стрілка біля краю висуває її при наведенні.
    Значки: налаштування, шпалери (окреме меню), редагування, додавання (лише коли «+» не в сітці). */
@@ -647,8 +677,23 @@ $('#t-settings').addEventListener('click', () => { showControls(false); TabixClo
 document.addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
   if (e.key === 'Escape' && drag) { endDrag(false); return; }
-  if (e.key === 'Escape' && editing && !editor.open && !settingsDlg.open && !wallDlg.open && !aboutDlg.open) setEditing(false);
-  if (e.key === '/' && !typing && !editor.open && !settingsDlg.open && !wallDlg.open && !aboutDlg.open && settings.search) { e.preventDefault(); $('#q').focus(); }
+  const anyDlg = editor.open || settingsDlg.open || wallDlg.open || aboutDlg.open || delDlg.open;
+  if (e.key === 'Escape' && editing && !anyDlg) {
+    // вихід з редагування: фокус лишається на плитці; якщо його ніде не було або він на «Готово» (зараз зникне) —
+    // повертаємо на олівець, з якого ввійшли
+    const lost = !document.activeElement || document.activeElement === document.body || document.activeElement.id === 'btn-done';
+    setEditing(false);
+    if (lost) $('#t-edit').focus();
+    return;
+  }
+  // Esc ховає панель tydo і повертає фокус на стрілку, з якої її відкрили
+  if (e.key === 'Escape' && !anyDlg && document.body.classList.contains('menu-shown')) {
+    const inPanel = controls.contains(document.activeElement);
+    showControls(false);
+    if (inPanel) handle.focus();
+    return;
+  }
+  if (e.key === '/' && !typing && !anyDlg && settings.search) { e.preventDefault(); $('#q').focus(); }
 });
 
 /* ---------- Акаунт ---------- */
@@ -692,7 +737,8 @@ function renderAccount(st) {
   const t = document.createElement('span'); t.className = 'two';
   const n = document.createElement('span'); n.textContent = st.user.name || st.user.email;
   const sm = document.createElement('small');
-  sm.textContent = st.state === 'syncing' ? tr('account.syncing') : st.state === 'error' ? tr('account.error', { error: st.error }) : tr('account.synced', { when: timeAgo(st.at) });
+  sm.textContent = st.state === 'syncing' ? tr('account.syncing') : st.state === 'error' ? tr('account.error', { error: st.error })
+    : st.state === 'delete-pending' ? tr('account.deletePending') : tr('account.synced', { when: timeAgo(st.at) });
   if (st.state === 'error') sm.className = 'err';
   t.append(n, sm); who.append(t);
   const out = document.createElement('button');
@@ -700,7 +746,50 @@ function renderAccount(st) {
   out.addEventListener('click', () => TabixCloud.signOut());
   row.append(who, out);
   box.append(row);
+  // видалення акаунта: окремий рядок, щоб небезпечна дія не стояла поруч із «Вийти»
+  const del = document.createElement('div');
+  del.className = 'row tall';
+  const db = document.createElement('button');
+  db.type = 'button'; db.className = 'danger small'; db.id = 'b-delete-account'; db.textContent = tr('account.delete');
+  db.addEventListener('click', () => openDeleteDialog());
+  const note = document.createElement('small'); note.className = 'muted'; note.textContent = tr('account.deleteNote');
+  del.append(note, db);
+  box.append(del);
 }
+
+/* ---------- Видалення акаунта: вікно підтвердження ---------- */
+const delDlg = $('#delete-account');
+let delState = 'confirm'; // confirm · running · login · done
+function setDeleteUi(state, error) {
+  delState = state;
+  const go = $('#del-go'), cancel = $('#del-cancel'), status = $('#del-status');
+  const msg = { running: tr('delete.running'), login: tr('delete.relogin'), done: tr('delete.done'), 'wrong-user': tr('delete.wrongUser') }[state];
+  status.textContent = state === 'error' ? tr('delete.failed', { error }) : msg || '';
+  status.classList.toggle('err', state === 'error' || state === 'wrong-user');
+  $('#del-what').hidden = $('#del-keep').hidden = state === 'done';
+  go.hidden = state === 'done' || state === 'wrong-user';
+  go.disabled = cancel.disabled = state === 'running';
+  go.textContent = tr(state === 'login' ? 'delete.reloginBtn' : 'delete.confirm');
+  cancel.textContent = tr(state === 'done' || state === 'wrong-user' ? 'edit.done' : 'common.cancel');
+}
+function openDeleteDialog() {
+  setDeleteUi(lastStatus && lastStatus.state === 'delete-pending' ? 'login' : 'confirm');
+  delDlg.showModal();
+  $('#del-cancel').focus(); // фокус спершу на безпечній дії
+}
+$('#del-go').addEventListener('click', async () => {
+  if (delState === 'login') { TabixCloud.signIn(); return; } // після входу видалення продовжиться саме
+  setDeleteUi('running');
+  const r = await TabixCloud.deleteAccount();
+  if (r === 'login') setDeleteUi('login');
+});
+$('#del-cancel').addEventListener('click', () => delDlg.close());
+delDlg.addEventListener('cancel', (e) => { if (delState === 'running') e.preventDefault(); }); // Esc не перериває видалення
+delDlg.addEventListener('close', () => { if (delState === 'login') TabixCloud.cancelDelete(); });
+TabixCloud.onDeleteState((st) => {
+  if (typeof st === 'object') setDeleteUi('error', st.error);
+  else if (delDlg.open || st === 'done' || st === 'wrong-user') { setDeleteUi(st); if (!delDlg.open) delDlg.showModal(); }
+});
 function syncWallThumbs() {
   const t = document.querySelector('.thumb[data-potd]');
   if (t && photo) { t.replaceChildren(); t.style.background = `#1c1c1e center / cover no-repeat url("${photo.thumb}")`; }

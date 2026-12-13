@@ -21,7 +21,9 @@ const DEFAULTS = {
   weather: true, showCity: true,
   city: TabixI18n.lang === 'uk'
     ? { name: 'Вінниця', region: 'Вінницька область', lat: 49.2328, lon: 28.481 }
-    : { name: 'Kyiv', region: 'Kyiv', lat: 50.4501, lon: 30.5234 },
+    : { // Київ, назва місцевою мовою інтерфейсу
+        ...({ pl: { name: 'Kijów', region: 'Kijów' }, de: { name: 'Kyjiw', region: 'Kyjiw' } }[TabixI18n.lang] || { name: 'Kyiv', region: 'Kyiv' }),
+        lat: 50.4501, lon: 30.5234 },
   theme: 'auto', search: true, corner: 'br', addAt: 'grid', openIn: 'same', lang: 'auto'
 };
 
@@ -65,7 +67,7 @@ const CHOICES = {
   dim:     [[0, 'opt.none'], [25, 'opt.light'], [50, 'opt.strong']],
   gap:     [['compact', 'opt.compact'], ['normal', 'opt.normalN'], ['wide', 'opt.wide']],
   theme:   [['auto', 'opt.auto'], ['light', 'opt.themeLight'], ['dark', 'opt.themeDark']],
-  lang:    TabixI18n.LANGS, // Авто · Українська · English
+  lang:    TabixI18n.LANGS, // Авто · Українська · English · Polski · Deutsch — у списку, природний виняток з правила трьох
   addAt:   [['grid', 'opt.addGrid'], ['menu', 'opt.addMenu']], // дві природні позиції — виняток з правила трьох
   openIn:  [['same', 'opt.openSame'], ['new', 'opt.openNew']]  // де відкривати сайт з плитки; теж лише два природні варіанти
 };

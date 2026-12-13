@@ -1,0 +1,6 @@
+{
+  "name": { "message": "tydo — Neuer Tab" },
+  "description": { "message": "Ein neuer Tab mit Kacheln für Ihre Websites, Suche und Wetter." },
+  "actionTitle": { "message": "Diese Seite zu tydo hinzufügen" },
+  "commandAdd": { "message": "Aktuelle Seite zu tydo hinzufügen" }
+}

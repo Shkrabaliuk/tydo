@@ -6,7 +6,7 @@
 </p>
 
 Нова вкладка браузера з плитками ваших сайтів, рядком пошуку й погодою.
-Розширення для Chrome, Edge, Brave і Vivaldi на Windows, macOS і Linux.
+Розширення для Chrome, Edge, Firefox, Brave і Vivaldi на Windows, macOS і Linux.
 
 **Сайт:** [tydo.page](https://tydo.page) · **Вебверсія без встановлення:** [tydo.page/app](https://tydo.page/app/)
 
@@ -16,6 +16,7 @@
 
 - [Chrome Web Store](https://chromewebstore.google.com/detail/pjifdnifhfhiipfcajbpahmlncbncalc): Chrome, Brave, Vivaldi
 - [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kfcibabjpjkilojbimfcceicgdjcgphl): Microsoft Edge
+- [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tydo/): Mozilla Firefox 140+
 
 ### Вручну з цього репозиторію
 
@@ -49,9 +50,9 @@
 
 ## English
 
-A new tab for your browser with tiles for your sites, a search bar and the weather. An extension for Chrome, Edge, Brave and Vivaldi on Windows, macOS and Linux.
+A new tab for your browser with tiles for your sites, a search bar and the weather. An extension for Chrome, Edge, Firefox, Brave and Vivaldi on Windows, macOS and Linux.
 
-**Install from the store** (updates itself): [Chrome Web Store](https://chromewebstore.google.com/detail/pjifdnifhfhiipfcajbpahmlncbncalc) · [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kfcibabjpjkilojbimfcceicgdjcgphl)
+**Install from the store** (updates itself): [Chrome Web Store](https://chromewebstore.google.com/detail/pjifdnifhfhiipfcajbpahmlncbncalc) · [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kfcibabjpjkilojbimfcceicgdjcgphl) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tydo/)
 
 **Install by hand:** download `tydo.zip` from the [latest release](https://github.com/Shkrabaliuk/tydo/releases/latest), unzip it into a permanent folder, open your browser’s extensions page, turn on Developer mode, click Load unpacked and choose the `tydo` folder.
 

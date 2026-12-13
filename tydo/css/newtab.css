@@ -6,14 +6,17 @@
   --muted: #6e6e73;
   --line: rgba(0, 0, 0, .08);
   --glass: rgba(255, 255, 255, .78);
+  --glass-strong: rgba(255, 255, 255, .92); /* пошук і погода на шпалерах: контраст тексту не нижче 4.5:1 на будь-якому фото */
   --glass-ring: rgba(0, 0, 0, .06);
   --sheet: #f6f6f8;
   --card: #ffffff;
   --fill: rgba(0, 0, 0, .06);
   --seg-on: #ffffff;
   --accent: #0071e3;
+  --accent-fill: #0071e3; /* фон синіх кнопок з білим текстом: 4.7:1 */
   --accent-text: #0058b8;
   --danger: #d70015;
+  --danger-fill: #d70015; /* фон червоної кнопки: білий текст на ньому з контрастом 5.4:1 */
   --dash: #c7c7cc;
   --cols: 4;
   color-scheme: light;
@@ -36,14 +39,17 @@
   --muted: #98989d;
   --line: rgba(255, 255, 255, .1);
   --glass: rgba(44, 44, 46, .72);
+  --glass-strong: rgba(36, 36, 38, .88);
   --glass-ring: rgba(255, 255, 255, .08);
   --sheet: #1c1c1e;
   --card: #2c2c2e;
   --fill: rgba(255, 255, 255, .1);
   --seg-on: #636366;
   --accent: #0a84ff;
+  --accent-fill: #0a6fd8; /* #0a84ff з білим текстом лише 3.6:1 */
   --accent-text: #5eb0ff;
   --danger: #ff453a;
+  --danger-fill: #c5221f; /* у темній темі #ff453a з білим текстом лише 3.4:1, тому темніший */
   --dash: #48484a;
   color-scheme: dark;
 }
@@ -92,6 +98,7 @@ body.no-search.no-weather .topbar { display: none; }
   color: var(--muted);
 }
 #search { flex: 1; min-width: 0; }
+body.has-wall .pill, body.has-wall #search { background: var(--glass-strong); }
 .pill { flex: 0 0 auto; min-width: 18%; max-width: 40%; justify-content: center; gap: 0; padding: 0 calc(var(--bar-h) * .36); color: var(--text); text-decoration: none; transition: background .2s; }
 @media (hover: hover) { .pill:hover { background: var(--card); } }
 .pill[hidden] { display: none; }
@@ -104,12 +111,13 @@ body.no-search.no-weather .topbar { display: none; }
 .mi { display: inline-flex; line-height: 0; }
 .w-temp, .w-city { line-height: 1; text-box: trim-both cap alphabetic; } /* центр по висоті великих літер, а не по рядку */
 .w-temp { font-size: calc(var(--bar-h) * .34); font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.w-city { margin-left: calc(var(--bar-h) * .12); font-size: calc(var(--bar-h) * .27); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.w-city { margin-left: calc(var(--bar-h) * .12); font-size: calc(var(--bar-h) * .27); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 body.no-city .w-city { display: none; }
 @media (max-width: 720px) { .w-city { display: none; } .pill { min-width: 0; flex-basis: auto; } }
 #search:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 2px 8px rgba(0, 0, 0, .06); }
 #q { flex: 1; min-width: 0; width: 100%; border: 0; outline: none; background: transparent; font: inherit; font-size: max(16px, var(--bar-h) * .3); /* не менше 16px — інакше iOS збільшує сторінку */ color: var(--text); }
 #q::-webkit-search-cancel-button { filter: grayscale(1); }
+#q::placeholder { color: var(--text-2); opacity: 1; } /* стандартний сірий на шпалерах буває нижче 4.5:1 */
 body.no-search #search { display: none; }
 body.no-weather .pill { display: none; }
 
@@ -156,6 +164,7 @@ body[data-gap="wide"] { --gap-k: 1.5; }
   mask: var(--glyph) center / contain no-repeat;
 }
 .icon .ptext { position: relative; z-index: 1; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; line-height: 1; }
+.icon .ptext::before { content: attr(data-text); }
 .icon .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .icon.big { width: 300px; }
 
@@ -194,7 +203,7 @@ body.editing .cell:nth-child(2n) { animation-delay: -.15s; }
   box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
 }
 body.editing .del { display: flex; }
-#edit-hint { margin: 0; text-align: center; font-size: 14px; color: var(--muted); }
+#edit-hint { margin: 0; text-align: center; font-size: 14px; color: var(--text-2); }
 body.wall-dark #edit-hint { color: rgba(255, 255, 255, .85); }
 
 /* ---------- Кнопки керування ---------- */
@@ -213,7 +222,7 @@ body.wall-dark #edit-hint { color: rgba(255, 255, 255, .85); }
   display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-2);
 }
 @media (hover: hover) { .ctl:hover { background: var(--fill); } }
-.ctl.done { background: var(--accent); color: #fff; padding: 0 20px; font-weight: 600; }
+.ctl.done { background: var(--accent-fill); color: #fff; padding: 0 20px; font-weight: 600; }
 .ctl[hidden] { display: none; }
 
 /* ---------- Панель tydo: значки в один ряд ---------- */
@@ -302,6 +311,8 @@ h3 { margin: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); text
 .seg.wide button { padding: 8px 0; font-size: 14px; border-radius: 9px; }
 .seg.wide.three { grid-template-columns: 1fr 1fr 1fr; }
 .seg button[hidden] { display: none; }
+.pick { border: 0; border-radius: 9px; background: var(--fill); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; padding: 6px 10px; cursor: pointer; max-width: 60%; }
+.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #e-gsearch { width: 100%; border: 0; outline: none; background: var(--card); border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 14px; color: var(--text); }
 #e-gsearch:focus { box-shadow: 0 0 0 2px var(--accent); }
 .ggrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 10px; max-height: 236px; overflow-y: auto; padding: 12px 2px 4px; }
@@ -346,8 +357,15 @@ h3 { margin: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); text
 #update-status a { color: var(--accent-text); }
 .soft { border: 0; background: rgba(0, 113, 227, .12); color: var(--accent-text); font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 9px; cursor: pointer; }
 .soft.gray { background: var(--fill); color: var(--text); font-size: 15px; padding: 11px 20px; border-radius: 12px; }
-.primary { border: 0; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; padding: 11px 22px; border-radius: 12px; cursor: pointer; }
+.primary { border: 0; background: var(--accent-fill); color: #fff; font-size: 15px; font-weight: 600; padding: 11px 22px; border-radius: 12px; cursor: pointer; }
 .danger { border: 0; background: transparent; color: var(--danger); font-size: 15px; font-weight: 500; padding: 10px 4px; cursor: pointer; }
+/* кнопка небезпечної дії: червона, як і .danger, але заповнена */
+.destructive { border: 0; background: var(--danger-fill); color: #fff; font-size: 15px; font-weight: 600; padding: 11px 22px; border-radius: 12px; cursor: pointer; }
+.destructive:disabled, .confirm .soft:disabled { opacity: .5; cursor: default; }
+.danger.small { font-size: 14px; padding: 8px 4px; white-space: nowrap; }
+#delete-account .sheet { width: min(440px, calc(100vw - 32px)); gap: 12px; }
+dialog.confirm p { margin: 0; line-height: 1.5; color: var(--text-2); }
+.del-status:empty { display: none; }
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 4px; }
 
 .preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -426,7 +444,7 @@ body.editing .cell { touch-action: none; user-select: none; -webkit-user-select:
 
   dialog { margin: auto 0 0; max-width: 100vw; width: 100vw; max-height: 92dvh; }
   dialog[open] { animation: sheet-up .28s cubic-bezier(.2, .8, .2, 1); }
-  .sheet, #editor .sheet, #wallpapers .sheet, #about .sheet {
+  .sheet, #editor .sheet, #wallpapers .sheet, #about .sheet, #delete-account .sheet {
     width: 100vw; max-height: 92dvh; border-radius: 22px 22px 0 0;
     padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); gap: 18px;
   }
@@ -434,6 +452,7 @@ body.editing .cell { touch-action: none; user-select: none; -webkit-user-select:
   .sheet-head h2 { font-size: 20px; }
   .row { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; padding-bottom: 10px; }
   .row > .seg { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .row > .pick { flex: 1 1 100%; max-width: none; padding: 8px 10px; }
   .seg button { padding: 8px 6px; font-size: 14px; }
   .ggrid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 40dvh; }
   .icon.big { width: min(60vw, 220px) !important; }
@@ -442,6 +461,8 @@ body.editing .cell { touch-action: none; user-select: none; -webkit-user-select:
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
+  /* менше руху: усі анімації й переходи миттєві (погойдування плиток вимкнено нижче, замість нього пунктир) */
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   body.editing .cell, body.editing .cell:nth-child(2n) { animation: none; }
   body.editing .cell .icon { outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 4px; }
   .icon, .switch, .switch::after, .field { transition: none; }
@@ -505,3 +526,10 @@ a, button, [role="button"], input, select, textarea, summary, label { touch-acti
   #menu-handle::after { content: ""; position: absolute; inset: 0 -10px; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select { font-size: max(16px, 1em); }
 }
+
+/* Фото на фоні може бути будь-яким, навіть білим: підписи, підказка й «+» отримують темну підкладку,
+   тож білий текст на ній має контраст щонайменше 4.5:1 (значок «+» — 3:1) */
+body.wall-photo .label { color: #fff; text-shadow: none; background: rgba(0, 0, 0, .58); padding: .12em .65em; border-radius: 999px; width: fit-content; max-width: 100%; margin-inline: auto; box-sizing: border-box; }
+@media (hover: hover) { body.wall-photo .tile:hover .label { background: rgba(0, 0, 0, .7); } }
+body.wall-photo #edit-hint { color: #fff; background: rgba(0, 0, 0, .58); padding: 6px 14px; border-radius: 14px; width: fit-content; max-width: 100%; margin-inline: auto; }
+body.wall-photo .add { background: rgba(0, 0, 0, .45); border-color: rgba(255, 255, 255, .8); color: #fff; }

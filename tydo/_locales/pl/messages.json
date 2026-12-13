@@ -1,0 +1,6 @@
+{
+  "name": { "message": "tydo — nowa karta" },
+  "description": { "message": "Nowa karta z kafelkami Twoich stron, wyszukiwarką i pogodą." },
+  "actionTitle": { "message": "Dodaj tę stronę do tydo" },
+  "commandAdd": { "message": "Dodaj bieżącą stronę do tydo" }
+}

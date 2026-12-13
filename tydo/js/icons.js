@@ -137,7 +137,7 @@ function drawPreset(el, p, bg) {
     el.append(g);
   } else {
     const t = document.createElement('span');
-    t.className = 'ptext'; t.textContent = p.text;
+    t.className = 'ptext'; t.dataset.text = p.text; // напис-логотип малює CSS: це картинка, а не текст для скрінрідера й голосового керування
     t.style.fontSize = Math.min(24, 118 / [...p.text].length) + 'cqw';
     el.append(t);
   }

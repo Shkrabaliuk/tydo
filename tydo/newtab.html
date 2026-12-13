@@ -12,7 +12,8 @@
   <a id="wall-credit" target="_blank" rel="noopener" hidden></a>
 
   <div class="page">
-    <div class="topbar">
+    <header class="topbar">
+    <h1 class="sr-only" data-i18n="app.title">Нова вкладка</h1>
     <a id="weather" class="pill" href="#" target="_self" hidden>
       <span id="w-icon" class="w-icon" aria-hidden="true"></span>
       <span id="w-temp" class="w-temp">…</span>
@@ -22,11 +23,11 @@
       <span class="mi" data-mi="search" data-size="20"></span>
       <input id="q" type="search" placeholder="Шукати в інтернеті" aria-label="Шукати в інтернеті" data-i18n-attr="placeholder:search.placeholder; aria-label:search.placeholder">
     </form>
-    </div>
+    </header>
 
     <main id="grid" aria-label="Плитки" data-i18n-attr="aria-label:grid.label"></main>
 
-    <p id="edit-hint" hidden data-i18n="edit.hint">Перетягуйте плитки або переставляйте стрілками, щоб змінити порядок · натисніть на плитку, щоб змінити назву, адресу чи значок</p>
+    <p id="edit-hint" role="status" hidden data-i18n="edit.hint">Перетягуйте плитки або переставляйте стрілками, щоб змінити порядок · натисніть на плитку, щоб змінити назву, адресу чи значок</p>
   </div>
 
 
@@ -124,7 +125,7 @@
         <h3 data-i18n="settings.look">Вигляд</h3>
         <div class="group">
           <div class="row"><span data-i18n="settings.theme">Тема</span><div class="seg" id="s-theme" data-key="theme"></div></div>
-          <div class="row"><span data-i18n="settings.lang">Мова</span><div class="seg" id="s-lang" data-key="lang"></div></div>
+          <div class="row"><label for="s-lang" data-i18n="settings.lang">Мова</label><select class="pick" id="s-lang" data-key="lang"></select></div>
         </div>
       </section>
 
@@ -217,6 +218,23 @@
         <span class="btns">
           <button type="button" class="soft gray" id="e-cancel" data-i18n="common.cancel">Скасувати</button>
           <button type="submit" class="primary" data-i18n="common.save">Зберегти</button>
+        </span>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Видалення акаунта: підтвердження (docs/adr/0014-vydalennia-akaunta.md) -->
+  <dialog id="delete-account" class="confirm" aria-labelledby="del-title" aria-describedby="del-what del-keep">
+    <form method="dialog" class="sheet">
+      <header class="sheet-head"><h2 id="del-title" data-i18n="delete.title">Видалити акаунт tydo?</h2></header>
+      <p id="del-what" data-i18n="delete.what">Ми видалимо з хмари tydo все, що там зберігається.</p>
+      <p id="del-keep" data-i18n="delete.keep">Плитки на цьому пристрої лишаться. Скасувати видалення не можна.</p>
+      <p id="del-status" class="del-status" role="status" aria-live="polite"></p>
+      <footer class="sheet-foot">
+        <span></span>
+        <span class="btns">
+          <button type="button" class="soft gray" id="del-cancel" data-i18n="common.cancel" autofocus>Скасувати</button>
+          <button type="button" class="destructive" id="del-go" data-i18n="delete.confirm">Видалити назавжди</button>
         </span>
       </footer>
     </form>

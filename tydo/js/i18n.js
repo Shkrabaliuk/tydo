@@ -638,17 +638,17 @@ const TabixI18n = (() => {
     en: {
       'Google': 'Google', 'Спілкування': 'Social', 'ШІ': 'AI', 'Відео й музика': 'Video & music', 'Покупки': 'Shopping',
       'Доставка й транспорт': 'Delivery & travel', 'Фінанси': 'Finance', 'Держпослуги': 'Government', 'Новини': 'News',
-      'Робота й навчання': 'Work & study', 'Розробникам': 'Developers', 'Ігри й хобі': 'Games & hobbies'
+      'Робота й навчання': 'Work & study', 'Розробникам': 'Developers', 'Ігри й хобі': 'Games & hobbies', 'Право': 'Law'
     },
     pl: {
       'Google': 'Google', 'Спілкування': 'Komunikacja', 'ШІ': 'AI', 'Відео й музика': 'Wideo i muzyka', 'Покупки': 'Zakupy',
       'Доставка й транспорт': 'Dostawy i podróże', 'Фінанси': 'Finanse', 'Держпослуги': 'Ukraińskie usługi publiczne', 'Новини': 'Wiadomości',
-      'Робота й навчання': 'Praca i nauka', 'Розробникам': 'Dla programistów', 'Ігри й хобі': 'Gry i hobby'
+      'Робота й навчання': 'Praca i nauka', 'Розробникам': 'Dla programistów', 'Ігри й хобі': 'Gry i hobby', 'Право': 'Prawo'
     },
     de: {
       'Google': 'Google', 'Спілкування': 'Kommunikation', 'ШІ': 'KI', 'Відео й музика': 'Video & Musik', 'Покупки': 'Shopping',
       'Доставка й транспорт': 'Lieferung & Reisen', 'Фінанси': 'Finanzen', 'Держпослуги': 'Ukrainische Behörden', 'Новини': 'Nachrichten',
-      'Робота й навчання': 'Arbeit & Lernen', 'Розробникам': 'Entwickler', 'Ігри й хобі': 'Spiele & Hobbys'
+      'Робота й навчання': 'Arbeit & Lernen', 'Розробникам': 'Entwickler', 'Ігри й хобі': 'Spiele & Hobbys', 'Право': 'Recht'
     }
   };
 

@@ -298,14 +298,28 @@ $('#e-src').addEventListener('click', (e) => {
 });
 
 /* Галерея популярних сайтів (для нової плитки) */
+// порядок категорій — як у каталозі; плитка tydo стоїть у каталозі першою, але її категорія не має відкривати галерею
+const CAT_ORDER = [...new Set(TabixIcons.presets.filter((p) => p.id !== 'tydo').map((p) => p.cat))];
+let galleryGen = 0;
 function renderGallery() {
   const q = $('#e-gsearch').value.trim().toLowerCase();
   const grid = $('#e-ggrid');
   grid.textContent = '';
   const name = TabixI18n.presetName;
   const list = TabixIcons.presets.filter((p) => !q || name(p).toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
-    || p.domains.some((d) => d.includes(q)) || TabixI18n.catName(p.cat).toLowerCase().includes(q));
-  for (const p of list.slice(0, 80)) {
+    || p.domains.some((d) => d.includes(q)) || TabixI18n.catName(p.cat).toLowerCase().includes(q)
+    || (p.keys || []).some((k) => k.toLowerCase().includes(q)) || (p.doc && p.doc.full.toLowerCase().includes(q)));
+  // без пошуку показуємо весь каталог, згрупований за категоріями (раніше лише перші 80, і частину плиток не було видно)
+  if (!q) list.sort((a, b) => CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat));
+  // ~300 плиток за раз блокували клік на слабких пристроях: перший екран малюємо одразу, решту — порціями між кадрами
+  const gen = ++galleryGen;
+  let lastCat = null, i = 0;
+  const add = (p) => {
+    if (!q && p.cat !== lastCat) {
+      lastCat = p.cat;
+      const h = document.createElement('p'); h.className = 'gcat'; h.textContent = TabixI18n.catName(p.cat);
+      grid.append(h);
+    }
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'gitem'; b.title = name(p);
     const ic = document.createElement('span'); ic.className = 'icon mini';
@@ -319,7 +333,13 @@ function renderGallery() {
       syncEditor();
     });
     grid.append(b);
-  }
+  };
+  const step = (n) => {
+    if (gen !== galleryGen) return; // поки домальовували, пошук змінився
+    for (const end = Math.min(list.length, i + n); i < end; i++) add(list[i]);
+    if (i < list.length) setTimeout(() => step(60), 0);
+  };
+  step(40);
   if (!list.length) { const e = document.createElement('p'); e.className = 'gempty'; e.textContent = tr('editor.galleryEmpty'); grid.append(e); }
 }
 $('#e-gsearch').addEventListener('input', renderGallery);
@@ -400,6 +420,7 @@ function applySettings() {
   // сітка
   grid.style.setProperty('--cols', settings.columns);
   document.documentElement.style.setProperty('--w', settings.width);
+  document.documentElement.dataset.width = settings.width; // мінімальна ширина для кожного варіанта (newtab.css)
   document.body.dataset.gap = settings.gap;
   document.body.classList.toggle('no-labels', !settings.labels);
   document.body.classList.toggle('no-search', !settings.search);
@@ -474,6 +495,14 @@ function buildPick(el, options, key) {
   };
 }
 
+// Плиток у ряд: на телефоні сітка показує на одну колонку менше (newtab.css), тож і кнопки показують справжні числа
+const PHONE = matchMedia('(max-width: 600px)');
+function buildColumns() {
+  const opts = PHONE.matches ? CHOICES.columns.map(([v]) => [v, String(v - 1)]) : CHOICES.columns;
+  buildSeg($('#s-cols'), opts, 'columns');
+}
+PHONE.addEventListener('change', buildColumns);
+
 function syncSettingsUi() {
   // шпалери: розділи «Колір · Текстура · Зображення», у кожному свої варіанти
   if (!wallTab) wallTab = WALLPAPERS[settings.wallpaper].kind;
@@ -514,7 +543,7 @@ function syncSettingsUi() {
   }
   buildSeg($('#s-blur'), CHOICES.blur, 'blur');
   buildSeg($('#s-dim'), CHOICES.dim, 'dim');
-  buildSeg($('#s-cols'), CHOICES.columns, 'columns');
+  buildColumns();
   buildSeg($('#s-theme'), CHOICES.theme, 'theme');
   buildPick($('#s-lang'), CHOICES.lang, 'lang');
   $('#s-weather').checked = settings.weather;

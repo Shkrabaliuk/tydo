@@ -107,8 +107,13 @@ for (const p of PRESETS) for (const d of p.domains) if (!presetIndex.has(d.toLow
 function presetFor(url) {
   let u; try { u = new URL(url); } catch { return null; }
   const host = u.hostname.replace(/^www\./, '').toLowerCase();
-  const seg = u.pathname.split('/').filter(Boolean)[0];
-  if (seg && presetIndex.has(host + '/' + seg.toLowerCase())) return presetIndex.get(host + '/' + seg.toLowerCase());
+  // адреса з шляхом: спершу найдовший збіг (zakon.rada.gov.ua/laws/show/4651-17 — КПК), потім коротші
+  let path = u.pathname; try { path = decodeURIComponent(path); } catch { /* лишаємо як є */ }
+  const segs = path.toLowerCase().split('/').filter(Boolean);
+  for (let k = segs.length; k > 0; k--) {
+    const key = host + '/' + segs.slice(0, k).join('/');
+    if (presetIndex.has(key)) return presetIndex.get(key);
+  }
   for (let h = host; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) if (presetIndex.has(h)) return presetIndex.get(h);
   return null;
 }
@@ -127,6 +132,7 @@ function drawPreset(el, p, bg) {
   el.classList.add('preset');
   el.style.background = `linear-gradient(180deg, ${shade(hex, 0.15)}, ${shade(hex, -0.12)})`;
   el.style.color = bg && bg !== 'auto' ? (isLight(hex) ? '#1d1d1f' : '#fff') : p.fg;
+  el.classList.toggle('doc', !!p.doc);
   if (p.glyph) {
     // Знак — окремий SVG-файл, накладений маскою: браузер вантажить лише видимі,
     // а колір береться з color (currentColor), як і раніше.
@@ -134,7 +140,14 @@ function drawPreset(el, p, bg) {
     g.className = 'glyph';
     // адреса абсолютна: відносна в CSS-змінній рахувалася б від css/newtab.css, а не від сторінки
     g.style.setProperty('--glyph', `url("${new URL(p.glyph, document.baseURI).href}")`);
+    if (p.ar) g.style.setProperty('--ar', p.ar); // широкий знак-напис
     el.append(g);
+    if (p.doc) { // кодекс чи закон: праворуч скорочення й повна назва
+      const t = document.createElement('span'); t.className = 'dtext'; t.lang = 'uk'; // назви кодексів українською: переноси за українськими правилами
+      const a = document.createElement('b'); a.className = 'dshort'; a.textContent = p.doc.short; a.style.setProperty('--len', Math.max(3, p.doc.short.length));
+      const f = document.createElement('span'); f.className = 'dfull'; f.textContent = p.doc.full;
+      t.append(a, f); el.append(t);
+    }
   } else {
     const t = document.createElement('span');
     t.className = 'ptext'; t.dataset.text = p.text; // напис-логотип малює CSS: це картинка, а не текст для скрінрідера й голосового керування

@@ -28,10 +28,12 @@
   --stack:   clamp(20px, 2vw + 12px, 48px);     /* між рядком пошуку і сіткою */
   --bar-h:   clamp(44px, 1.2vw + 34px, 64px);    /* висота пошуку й погоди */
   --gap-k:   1;                                 /* множник відступів: 0.6 · 1 · 1.5 (body[data-gap]) */
-  --gap-base: clamp(10px, 2.4vw, 32px);          /* відступ «Звичайно» */
+  --gap-base: clamp(12px, 2.4vw, 32px);          /* відступ «Звичайно»: на телефоні 12 px, щоб 0.6 · 1 · 1.5 помітно різнились */
   --tile-min: 92px;                             /* вужче плитка не стає — тоді менше колонок */
   --label:   clamp(12px, .35vw + 10px, 19px);
 }
+:root[data-width="45"] { --w-min: 560px; }
+:root[data-width="80"] { --w-min: 960px; }
 :root[data-theme="dark"] {
   --bg: #111113;
   --text: #f5f5f7;
@@ -83,7 +85,9 @@ body.credit-right #wall-credit { left: auto; right: 16px; }
 /* ---------- Сторінка ---------- */
 .page {
   position: relative; z-index: 1; flex: 1 0 auto; width: 100%;
-  max-width: max(720px, calc(var(--w, 60) * 1vw)); margin: 0 auto;
+  /* Ширина сітки: частка екрана, але не менше за свій мінімум. Мінімуми різні (560 · 720 · 960 px), тож три варіанти
+     різняться й на ноутбуці, а не лише на дуже широких екранах; «Звичайна» лишилась як була. */
+  max-width: max(var(--w-min, 720px), calc(var(--w, 60) * 1vw)); margin: 0 auto;
   padding: calc(var(--pad-top) + env(safe-area-inset-top)) calc(var(--pad-x) + env(safe-area-inset-right)) 64px calc(var(--pad-x) + env(safe-area-inset-left));
   display: flex; flex-direction: column; gap: var(--stack);
 }
@@ -129,8 +133,19 @@ body.no-weather .pill { display: none; }
      (змінна в :root обчислюється один раз і далі успадковується вже готовим числом). */
   --gap: calc(var(--gap-k) * var(--gap-base));
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(var(--tile-min), (100% - (var(--cols) - 1) * var(--gap)) / var(--cols)), 1fr));
+  --c: var(--cols);
+  grid-template-columns: repeat(auto-fill, minmax(max(var(--tile-min), (100% - (var(--c) - 1) * var(--gap)) / var(--c)), 1fr));
   column-gap: var(--gap); row-gap: calc(var(--gap) * 1.15);
+}
+/* Телефон: 3 · 4 · 5 плиток по 92 px сюди не вміщаються, і вибір ні на що не впливав (завжди 3 колонки).
+   Тут він означає «менше · звичайно · більше»: 2 · 3 · 4 колонки, плитка може бути вужчою (56 px).
+   Налаштування показують саме ці числа (newtab.js, buildColumns). */
+@media (max-width: 600px) {
+  #grid { --c: calc(var(--cols) - 1); --tile-min: 56px; }
+}
+/* Ширина сітки на вузькому екрані нічого не змінює: сітка й так на весь екран, тож рядок ховаємо */
+@media (max-width: 640px) {
+  .row:has(> #s-width) { display: none; }
 }
 body[data-gap="compact"] { --gap-k: .6; }
 body[data-gap="wide"] { --gap-k: 1.5; }
@@ -158,11 +173,19 @@ body[data-gap="wide"] { --gap-k: 1.5; }
 .icon .letter { font-size: 40cqh; font-weight: 700; letter-spacing: -.03em; color: #fff; }
 .icon { container-type: size; }
 .icon.preset .glyph {
-  position: relative; z-index: 1; height: 42%; aspect-ratio: 1;
+  /* квадратний знак — 42% висоти плитки; широкий напис (--ar) — не ширший за 62% плитки */
+  position: relative; z-index: 1; height: min(42cqh, calc(62cqw / var(--ar, 1))); aspect-ratio: var(--ar, 1);
   background: currentColor;
   -webkit-mask: var(--glyph) center / contain no-repeat;
   mask: var(--glyph) center / contain no-repeat;
 }
+/* Кодекс чи закон: ліворуч знак, праворуч скорочення («КПК», «Закон») і повна назва документа */
+/* відступи задаємо дітям: у них cq-одиниці беруться від самої плитки, а не від сторінки */
+.icon.preset.doc { justify-content: flex-start; min-width: 0; }
+.icon.preset.doc .glyph { height: 64cqh; aspect-ratio: 0.7; flex: none; margin-left: 8cqw; }
+.icon .dtext { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 2cqh; min-width: 0; flex: 1; overflow: hidden; margin: 0 6cqw 0 5cqw; text-align: left; }
+.icon .dshort { font-size: min(21cqh, calc(90cqw / var(--len, 3))); font-weight: 800; line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
+.icon .dfull { font-size: 10.5cqh; font-weight: 500; line-height: 1.15; opacity: .88; hyphens: auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .icon .ptext { position: relative; z-index: 1; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; line-height: 1; }
 .icon .ptext::before { content: attr(data-text); }
 .icon .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -316,6 +339,8 @@ h3 { margin: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); text
 #e-gsearch { width: 100%; border: 0; outline: none; background: var(--card); border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 14px; color: var(--text); }
 #e-gsearch:focus { box-shadow: 0 0 0 2px var(--accent); }
 .ggrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 10px; max-height: 236px; overflow-y: auto; padding: 12px 2px 4px; }
+.ggrid .gcat { grid-column: 1 / -1; margin: 6px 2px 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--text-2); }
+.ggrid .gcat:first-child { margin-top: 0; }
 .gitem { display: flex; flex-direction: column; gap: 4px; align-items: stretch; border: 0; padding: 0; background: transparent; cursor: pointer; color: var(--text-2); }
 .gitem .icon.mini { border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
 @media (hover: hover) { .gitem:hover .icon.mini { transform: scale(1.05); } }

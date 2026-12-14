@@ -139,8 +139,9 @@ body.no-weather .pill { display: none; }
 }
 /* Телефон: 3 · 4 · 5 плиток по 92 px сюди не вміщаються, і вибір ні на що не впливав (завжди 3 колонки).
    Тут він означає «менше · звичайно · більше»: 2 · 3 · 4 колонки, плитка може бути вужчою (56 px).
-   Налаштування показують саме ці числа (newtab.js, buildColumns). */
-@media (max-width: 600px) {
+   Налаштування показують саме ці числа (newtab.js, buildColumns).
+   Лише на сенсорному екрані: вузьке вікно на комп'ютері (пів екрана) — не телефон, там колонок стільки, скільки вибрано. */
+@media (max-width: 600px) and (pointer: coarse) {
   #grid { --c: calc(var(--cols) - 1); --tile-min: 56px; }
 }
 /* Ширина сітки на вузькому екрані нічого не змінює: сітка й так на весь екран, тож рядок ховаємо */
@@ -185,7 +186,7 @@ body[data-gap="wide"] { --gap-k: 1.5; }
 .icon.preset.doc .glyph { height: 64cqh; aspect-ratio: 0.7; flex: none; margin-left: 8cqw; }
 .icon .dtext { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 2cqh; min-width: 0; flex: 1; overflow: hidden; margin: 0 6cqw 0 5cqw; text-align: left; }
 .icon .dshort { font-size: min(21cqh, calc(90cqw / var(--len, 3))); font-weight: 800; line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
-.icon .dfull { font-size: 10.5cqh; font-weight: 500; line-height: 1.15; opacity: .88; hyphens: auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.icon .dfull { font-size: 10cqh; font-weight: 500; line-height: 1.15; opacity: .88; hyphens: auto; hyphenate-limit-chars: 10 4 4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .icon .ptext { position: relative; z-index: 1; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; line-height: 1; }
 .icon .ptext::before { content: attr(data-text); }
 .icon .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

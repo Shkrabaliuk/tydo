@@ -496,7 +496,7 @@ function buildPick(el, options, key) {
 }
 
 // Плиток у ряд: на телефоні сітка показує на одну колонку менше (newtab.css), тож і кнопки показують справжні числа
-const PHONE = matchMedia('(max-width: 600px)');
+const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)'); // те саме, що в newtab.css: вузьке вікно на комп'ютері — не телефон
 function buildColumns() {
   const opts = PHONE.matches ? CHOICES.columns.map(([v]) => [v, String(v - 1)]) : CHOICES.columns;
   buildSeg($('#s-cols'), opts, 'columns');

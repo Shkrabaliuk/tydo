@@ -8,7 +8,7 @@
 Нова вкладка браузера з плитками ваших сайтів, рядком пошуку й погодою.
 Розширення для Chrome, Edge, Firefox, Brave і Vivaldi на Windows, macOS і Linux.
 
-**Сайт:** [tydo.page](https://tydo.page) · **Вебверсія без встановлення:** [tydo.page/app](https://tydo.page/app/)
+**Сайт:** [tydo.page](https://tydo.page) · **Вебверсія без встановлення:** [app.tydo.page](https://app.tydo.page/)
 
 ## Встановлення
 

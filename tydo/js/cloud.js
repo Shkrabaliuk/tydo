@@ -19,32 +19,6 @@ const FIREBASE_CONFIG = {
 };
 const TABIX_SITE = 'https://tydo.page';
 
-/* Видалення хмарного акаунта самим користувачем (docs/adr/0014-vydalennia-akaunta.md).
-   Окремо від TabixCloud, щоб порядок кроків можна було перевірити тестом із заглушкою Firebase.
-   Порядок: картинки → документ користувача → обліковий запис Auth. Акаунт останнім, бо після
-   нього правила Firestore вже не пустять до даних. Кожен крок можна повторити: видалення
-   відсутнього документа не помилка, тож повтор після збою доводить справу до кінця. */
-const TabixAccountDelete = {
-  RECENT_MS: 4 * 60 * 1000,      // Firebase вимагає входу не давніше ~5 хв; беремо з запасом
-  PENDING_MS: 15 * 60 * 1000,    // скільки чекаємо повторного входу після підтвердження
-  /* Чи досить свіжий вхід, щоб Firebase дозволив видалити акаунт */
-  recent(user, now = Date.now()) {
-    const t = Date.parse((user && user.metadata && user.metadata.lastSignInTime) || '');
-    return Number.isFinite(t) && now - t < this.RECENT_MS;
-  },
-  /* Чи стосується незавершене видалення саме цього користувача і чи воно ще чинне */
-  pendingFor(pending, uid, now = Date.now()) {
-    return !!(pending && pending.uid === uid && now - pending.t < this.PENDING_MS);
-  },
-  async run(FB, db, user) {
-    const uid = user.uid;
-    const images = await FB.getDocs(FB.collection(db, 'users', uid, 'images'));
-    for (const d of images.docs) await FB.deleteDoc(d.ref);
-    await FB.deleteDoc(FB.doc(db, 'users', uid));
-    await user.delete();
-  }
-};
-
 const TabixCloud = (() => {
   const P = TabixPlatform;
 
@@ -72,6 +46,7 @@ const TabixCloud = (() => {
 
   let user = null;
   let unsub = null;
+  let unsubSess = null; // стежимо за «Вийти на всіх пристроях» (TabixSessions, account.js)
   let cloudRev = 0;
   let pushTimer = null;
   let pushing = false;
@@ -188,6 +163,12 @@ const TabixCloud = (() => {
   async function startSync() {
     const linked = (await P.storage.local.get('cloudUid')).cloudUid;
     const firstOnThisDevice = linked !== user.uid;
+    // «Вийти на всіх пристроях»: новий вхід на пристрої запам'ятовує лічильник; якщо його відтоді збільшили, виходимо
+    const sessRef = FB.doc(db, ...TabixSessions.path(user.uid));
+    const remoteEpoch = TabixSessions.epochOf(await FB.getDoc(sessRef));
+    let { cloudEpoch } = await P.storage.local.get('cloudEpoch');
+    if (firstOnThisDevice || !Number.isInteger(cloudEpoch)) { cloudEpoch = remoteEpoch; await P.storage.local.set({ cloudEpoch }); }
+    else if (TabixSessions.revoked(cloudEpoch, remoteEpoch)) { await signOutHere(); return; }
     const snap = await FB.getDoc(userDoc());
     const localRev = await TabixStore.getRev();
     if (snap.exists() && (firstOnThisDevice || snap.data().rev > localRev)) await applyRemote(snap.data());
@@ -201,10 +182,19 @@ const TabixCloud = (() => {
       if (r.rev > (await TabixStore.getRev())) applyRemote(r);
       else cloudRev = Math.max(cloudRev, r.rev || 0);
     }, (e) => setStatus({ state: 'error', error: String(e.message || e) }));
+    unsubSess = FB.onSnapshot(sessRef, (d) => { if (TabixSessions.revoked(cloudEpoch, TabixSessions.epochOf(d))) signOutHere(); }, () => {});
+  }
+
+  /* Вийти на цьому пристрої: плитки лишаються, зв'язок із хмарою зникає */
+  async function signOutHere() {
+    if (unsubSess) { unsubSess(); unsubSess = null; }
+    if (FB) await FB.signOut(auth);
+    await P.storage.local.remove(['cloudUid', 'cloudEpoch', 'pendingDelete']);
   }
 
   async function onAuth(u) {
     if (unsub) { unsub(); unsub = null; }
+    if (unsubSess) { unsubSess(); unsubSess = null; }
     user = u;
     if (!u) { if (!deleting) setStatus({ state: 'signed-out', user: null }); return; }
     setStatus({ state: 'syncing', user: { email: u.email, name: u.displayName, photo: u.photoURL } });
@@ -235,7 +225,7 @@ const TabixCloud = (() => {
       setStatus({ state: 'error', error }); deleteState({ error });
       return 'error';
     }
-    await P.storage.local.remove(['pendingDelete', 'cloudUid', 'wallSync', 'texSync']);
+    await P.storage.local.remove(['pendingDelete', 'cloudUid', 'cloudEpoch', 'wallSync', 'texSync']);
     user = null; cloudRev = 0;
     setStatus({ state: 'signed-out', user: null, error: null });
     deleting = false;
@@ -277,6 +267,12 @@ const TabixCloud = (() => {
 
   return {
     available: true,
+    /* «Попросити гарну плитку» (ADR 0017): у хмару йде лише домен і час, без входу й без даних людини */
+    async requestPreset(domain) {
+      await ensureFirebase();
+      const id = (crypto.randomUUID ? crypto.randomUUID() : uid() + uid()).replace(/-/g, '');
+      await FB.setDoc(FB.doc(db, 'presetRequests', id), { domain, t: FB.serverTimestamp() });
+    },
     async init({ onApplied } = {}) {
       if (onApplied) onRemoteApplied = onApplied;
       P.storage.onChanged((ch, area) => {
@@ -308,10 +304,7 @@ const TabixCloud = (() => {
         if (ok) P.openTab(`${TABIX_SITE}/auth?ext=${encodeURIComponent(P.id)}&lang=${TabixI18n.lang}`);
       });
     },
-    async signOut() {
-      if (FB) await FB.signOut(auth);
-      await P.storage.local.remove(['cloudUid', 'pendingDelete']);
-    },
+    signOut: signOutHere,
     /* Стан видалення для вікна підтвердження: 'running' | 'login' | 'done' | 'wrong-user' | { error } */
     onDeleteState(fn) { deleteListeners.add(fn); },
     /* Людина підтвердила видалення у вікні. Повертає 'done', 'login' (треба увійти ще раз) або 'error' */

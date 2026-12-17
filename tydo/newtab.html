@@ -182,39 +182,42 @@
         <div id="e-ggrid" class="ggrid"></div>
       </div>
 
-      <div class="preview-wrap">
-        <div id="e-preview" class="icon big"></div>
-        <span id="e-preview-name" class="preview-name"></span>
+      <div class="e-top">
+        <div class="preview-wrap">
+          <div id="e-preview" class="icon big"></div>
+          <span id="e-preview-name" class="preview-name"></span>
+        </div>
+        <div class="group e-fields">
+          <label class="row field"><span data-i18n="editor.url">Адреса</span><input id="e-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://…" required><button type="button" class="soft" id="e-paste" hidden data-i18n="editor.paste">Вставити</button></label>
+          <label class="row field"><span data-i18n="editor.name">Назва</span><input id="e-name" type="text" placeholder="Назва сайту" data-i18n-attr="placeholder:editor.namePlaceholder"></label>
+        </div>
       </div>
 
-      <div class="group">
-        <label class="row field"><span data-i18n="editor.name">Назва</span><input id="e-name" type="text" placeholder="Назва сайту" data-i18n-attr="placeholder:editor.namePlaceholder"></label>
-        <label class="row field"><span data-i18n="editor.url">Адреса</span><input id="e-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://…" required><button type="button" class="soft" id="e-paste" hidden data-i18n="editor.paste">Вставити</button></label>
-      </div>
-
-      <section>
-        <h3 data-i18n="editor.icon">Значок</h3>
-        <div class="seg wide" id="e-src">
-          <button type="button" data-v="preset" data-i18n="editor.srcPreset">Готова плитка</button>
-          <button type="button" data-v="site" data-i18n="editor.srcSite">З сайту</button>
-          <button type="button" data-v="custom" data-i18n="editor.srcCustom">Своє зображення</button>
+      <section class="e-look">
+        <h3 id="e-look-title" data-i18n="editor.look">Вигляд</h3>
+        <div class="looks" id="e-src" role="radiogroup" aria-labelledby="e-look-title">
+          <button type="button" role="radio" data-v="preset"><span class="icon look-ico"></span><span data-i18n="editor.srcPreset">Готова плитка</span></button>
+          <button type="button" role="radio" data-v="site"><span class="icon look-ico"></span><span data-i18n="editor.srcSite">З сайту</span></button>
+          <button type="button" role="radio" data-v="custom"><span class="icon look-ico"></span><span data-i18n="editor.srcCustom">Своє зображення</span></button>
         </div>
-        <div id="e-site" class="group pad">
-          <p class="note" id="e-site-note">Іконка береться з сайту, колір плитки підбирається під неї.</p>
-          <div class="swatches"><span class="muted" data-i18n="editor.color">Колір</span><div id="e-swatches"></div></div>
-        </div>
-        <div id="e-custom" hidden>
-          <label class="drop" id="e-drop">
-            <span class="mi" data-mi="upload" data-size="28"></span>
-            <b data-i18n="editor.drop">Перетягніть зображення або натисніть, щоб вибрати</b>
-            <small data-i18n="editor.dropHint">PNG, JPG, SVG, WebP · найкраще 1000×600 (5:3)</small>
-            <input id="e-file" type="file" accept="image/*" hidden>
-          </label>
-        </div>
+        <p class="note" id="e-site-note" hidden></p>
+        <p class="note request" id="e-request" hidden><span class="mi" data-mi="sparkle" data-size="18"></span><button type="button" class="linkish" id="e-request-btn" data-i18n="editor.request">Попросити гарну плитку</button><span id="e-request-note" data-i18n="editor.requestNote">Автор додасть знак цього сайту в одному з оновлень</span></p>
       </section>
 
-      <footer class="sheet-foot">
-        <button type="button" class="danger" id="e-delete" data-i18n="editor.delete">Видалити плитку</button>
+      <div id="e-site" class="group">
+        <div class="row swatches"><span data-i18n="editor.color">Колір</span><div id="e-swatches"></div></div>
+      </div>
+      <div id="e-custom" hidden>
+        <label class="drop" id="e-drop">
+          <span class="mi" data-mi="upload" data-size="28"></span>
+          <b data-i18n="editor.drop">Перетягніть зображення або натисніть, щоб вибрати</b>
+          <small data-i18n="editor.dropHint">PNG, JPG, SVG, WebP · найкраще 1000×600 (5:3)</small>
+          <input id="e-file" type="file" accept="image/*" hidden>
+        </label>
+      </div>
+
+      <footer class="sheet-foot e-foot">
+        <button type="button" class="danger" id="e-delete" aria-label="Видалити плитку" data-i18n-attr="aria-label:editor.delete"><span class="mi" data-mi="delete" data-size="22"></span><span class="lbl" data-i18n="editor.delete">Видалити плитку</span></button>
         <span class="btns">
           <button type="button" class="soft gray" id="e-cancel" data-i18n="common.cancel">Скасувати</button>
           <button type="submit" class="primary" data-i18n="common.save">Зберегти</button>
@@ -254,6 +257,7 @@
   <script src="js/icons.js"></script>
   <script src="js/weather.js"></script>
   <script src="js/potd.js"></script>
+  <script src="js/account.js"></script>
   <script src="js/cloud.js" data-firebase="vendor/firebase.js"></script>
   <script src="js/newtab.js"></script>
 </body>

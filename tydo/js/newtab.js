@@ -252,16 +252,20 @@ function syncEditor() {
   const preset = TabixIcons.presetFor(normalizeUrl(draft.url));
   const mode = draft.icon === 'custom' ? 'custom' : draft.icon === 'site-only' || !preset ? 'site' : 'preset';
   const custom = mode === 'custom';
-  $('#e-src').classList.toggle('three', !!preset);
   $('#e-src').querySelector('[data-v="preset"]').hidden = !preset;
-  $('#e-src').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
+  $('#e-src').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === mode); b.setAttribute('aria-checked', String(b.dataset.v === mode)); });
   $('#e-gallery').hidden = !draftIsNew;
-  $('#e-site').hidden = custom;
+  // поки адреси нема, варіантам вигляду нічого показати: лише підказка
+  const empty = !draft.url && !custom;
+  $('#e-src').hidden = empty;
+  $('#e-site').hidden = custom || empty;
   $('#e-custom').hidden = !custom;
   $('#e-preview-name').textContent = draft.name || hostOf(draft.url) || tr('editor.previewName');
-  $('#e-site-note').textContent = mode === 'preset'
-    ? tr('editor.notePreset', { name: TabixI18n.presetName(preset) })
-    : tr(draft.url ? 'editor.noteSite' : 'editor.noteEmpty');
+  syncRequest(preset);
+  // підказка лише для порожньої плитки: решту пояснюють самі варіанти вигляду
+  $('#e-site-note').hidden = !!draft.url;
+  $('#e-site-note').textContent = tr('editor.noteEmpty');
+  syncLooks(preset);
   const sw = $('#e-swatches');
   sw.textContent = '';
   for (const c of SWATCHES) {
@@ -283,6 +287,43 @@ function syncEditor() {
   }
 }
 
+/* Варіанти вигляду: кожна кнопка показує плитку так, як вона виглядатиме */
+function syncLooks(preset) {
+  const url = normalizeUrl(draft.url);
+  const base = { ...draft, url, bg: draft.bg || 'auto' };
+  if (preset) TabixIcons.render($('#e-src [data-v="preset"] .look-ico'), { ...base, icon: 'site' });
+  TabixIcons.render($('#e-src [data-v="site"] .look-ico'), { ...base, icon: preset ? 'site-only' : 'site' });
+  const c = $('#e-src [data-v="custom"] .look-ico');
+  c.classList.toggle('empty', !draft.image);
+  if (draft.image) TabixIcons.render(c, { ...base, icon: 'custom' });
+  else { c.removeAttribute('style'); setSvg(c, TabixMaterial.svg('photo', 22)); }
+}
+
+/* «Попросити гарну плитку»: лише для сайту без готової плитки; один домен — один запит з цього пристрою */
+let requested = null;
+async function syncRequest(preset) {
+  const host = draft.icon === 'custom' || preset ? '' : requestHost(normalizeUrl(draft.url));
+  $('#e-request').hidden = !host || !TabixCloud.available;
+  if (!host) return;
+  if (!requested) requested = new Set((await TabixPlatform.storage.local.get('presetRequested')).presetRequested || []);
+  const done = requested.has(host);
+  $('#e-request-btn').disabled = done;
+  $('#e-request-btn').textContent = tr(done ? 'editor.requested' : 'editor.request');
+}
+$('#e-request-btn').addEventListener('click', async () => {
+  const host = requestHost(normalizeUrl(draft.url));
+  if (!host || requested.has(host)) return;
+  const btn = $('#e-request-btn');
+  btn.disabled = true;
+  try {
+    await TabixCloud.requestPreset(host);
+    requested.add(host);
+    await TabixPlatform.storage.local.set({ presetRequested: [...requested].slice(-200) });
+    btn.textContent = tr('editor.requested');
+    toast(tr('toast.requested'));
+  } catch { btn.disabled = false; toast(tr('toast.requestFailed')); }
+});
+
 let urlTimer = null;
 $('#e-name').addEventListener('input', (e) => { draft.name = e.target.value; $('#e-preview-name').textContent = draft.name || hostOf(normalizeUrl(draft.url)) || tr('editor.previewName'); });
 $('#e-url').addEventListener('input', (e) => {
@@ -299,14 +340,15 @@ $('#e-src').addEventListener('click', (e) => {
 
 /* Галерея популярних сайтів (для нової плитки) */
 // порядок категорій — як у каталозі; плитка tydo стоїть у каталозі першою, але її категорія не має відкривати галерею
-const CAT_ORDER = [...new Set(TabixIcons.presets.filter((p) => p.id !== 'tydo').map((p) => p.cat))];
+const CAT_ORDER = [...new Set(TabixIcons.presets.filter((p) => p.id !== 'tydo' && !p.hidden).map((p) => p.cat))];
 let galleryGen = 0;
 function renderGallery() {
   const q = $('#e-gsearch').value.trim().toLowerCase();
   const grid = $('#e-ggrid');
   grid.textContent = '';
   const name = TabixI18n.presetName;
-  const list = TabixIcons.presets.filter((p) => !q || name(p).toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
+  // приховані плитки (hidden, напр. «Право») не показуємо в галереї: вони спрацьовують, лише коли людина сама додає таку адресу
+  const list = TabixIcons.presets.filter((p) => !p.hidden).filter((p) => !q || name(p).toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
     || p.domains.some((d) => d.includes(q)) || TabixI18n.catName(p.cat).toLowerCase().includes(q)
     || (p.keys || []).some((k) => k.toLowerCase().includes(q)) || (p.doc && p.doc.full.toLowerCase().includes(q)));
   // без пошуку показуємо весь каталог, згрупований за категоріями (раніше лише перші 80, і частину плиток не було видно)
@@ -842,7 +884,7 @@ async function loadAll() {
   render();
 
   // вебверсія: сайт, яким поділились з іншого застосунку (Android «Поділитися» → tydo)
-  // або посилання виду tabix.web.app/app/?url=…
+  // або посилання виду app.tydo.page/?url=…
   if (TabixPlatform.kind === 'web') {
     const q = new URLSearchParams(location.search);
     const url = firstUrl(q.get('url')) || firstUrl(q.get('text'));

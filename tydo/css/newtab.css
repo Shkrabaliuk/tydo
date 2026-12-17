@@ -306,7 +306,7 @@ dialog[open] { animation: pop .22s cubic-bezier(.2, .8, .2, 1); }
   background: var(--sheet); border-radius: 28px; box-shadow: 0 30px 80px rgba(0, 0, 0, .35);
   padding: 24px 32px 28px; display: flex; flex-direction: column; gap: 22px;
 }
-#editor .sheet { width: min(580px, calc(100vw - 32px)); }
+#editor .sheet { width: min(560px, calc(100vw - 32px)); padding-bottom: 0; }
 #wallpapers .sheet, #about .sheet { width: min(480px, calc(100vw - 32px)); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
 .sheet-head h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
@@ -393,13 +393,53 @@ h3 { margin: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); text
 dialog.confirm p { margin: 0; line-height: 1.5; color: var(--text-2); }
 .del-status:empty { display: none; }
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 4px; }
+.sheet-foot .btns { margin-left: auto; }
 
-.preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.preview-name { font-size: 15px; font-weight: 500; color: var(--text-2); min-height: 21px; }
+/* ---------- Редактор плитки: плитка ліворуч, адреса й назва праворуч; нижче варіанти вигляду ---------- */
+.e-top { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 20px; align-items: center; }
+.preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.preview-name { font-size: 14px; font-weight: 500; color: var(--text-2); min-height: 20px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#editor .icon.big { width: 100%; }
+.e-fields .field > span { width: 64px; }
+
+.looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.looks button {
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0;
+  padding: 8px 8px 10px; border: 0; border-radius: 16px; background: var(--card); cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--text-2); text-align: center;
+  box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s ease, color .15s ease;
+}
+.looks button[hidden], .looks[hidden] { display: none; }
+.e-look > .note { margin: 0 4px; }
+.looks button.on { color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 2px var(--accent); }
+.looks button > span:last-child { line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+@media (hover: hover) { .looks button:not(.on):hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); } }
+.looks button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
+.icon.look-ico { width: 100%; border-radius: 10px / 16.7%; box-shadow: none; transition: none; }
+.icon.look-ico .letter { font-size: 34cqh; }
+.icon.look-ico.empty { background: var(--fill); color: var(--muted); }
+.icon.look-ico.empty::after { display: none; }
+
+.note.request .mi { color: var(--accent-text); display: inline-flex; }
+.linkish { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; }
+.linkish:disabled { color: var(--muted); cursor: default; }
+@media (hover: hover) { .linkish:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; } }
+#e-request-note { flex-basis: 100%; padding-left: 26px; font-size: 13px; color: var(--muted); }
+
+#e-site .row.swatches { justify-content: flex-start; gap: 16px; }
+#e-site .row.swatches > span { width: 64px; flex: none; color: var(--muted); }
+
+/* кнопки завжди видно: підвал прилипає до низу вікна, що прокручується */
+#e-delete .mi { display: none; }
+#e-delete { white-space: nowrap; }
+.e-foot { position: sticky; bottom: 0; z-index: 2; margin: -6px -32px 0; padding: 14px 32px 20px; background: var(--sheet); box-shadow: 0 -1px 0 var(--line); }
 .note { margin: 0; font-size: 14px; color: var(--text-2); }
+.note.request { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 2px 4px 0; } /* «Попросити гарну плитку» */
+.note.request[hidden] { display: none; }
 .swatches { display: flex; align-items: center; gap: 14px; }
 #e-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
-#e-swatches button { width: 28px; height: 28px; border-radius: 14px; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+#e-swatches button { width: 28px; height: 28px; border-radius: 14px; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+:root[data-theme="dark"] #e-swatches button:not(.on) { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); } /* чорний кружок видно на темному */
 #e-swatches button.on { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--accent); }
 #e-swatches button.auto { background: conic-gradient(#e5484d, #f76b15, #ffc53d, #30a46c, #0090ff, #8e4ec6, #e5484d); }
 
@@ -482,6 +522,14 @@ body.editing .cell { touch-action: none; user-select: none; -webkit-user-select:
   .seg button { padding: 8px 6px; font-size: 14px; }
   .ggrid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 40dvh; }
   .icon.big { width: min(60vw, 220px) !important; }
+  .e-top { grid-template-columns: 1fr; gap: 14px; }
+  #editor .icon.big { width: min(40vw, 156px) !important; }
+  #e-delete .lbl { display: none; }
+  #e-delete .mi { display: inline-flex; }
+  #e-delete { width: 48px; height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 24px; background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .looks { gap: 8px; }
+  .e-foot { margin: -6px -16px 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+  #editor .sheet { padding-bottom: 0; }
 
 }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -6,6 +6,15 @@ function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toS
 
 /* Домен без www: 'https://www.olx.ua/x' → 'olx.ua'; '' для некоректної адреси */
 function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } }
+/* Домен для «Попросити гарну плитку» (ADR 0017): лише ім'я сайту, без шляху й параметрів, бо повна адреса
+   може містити приватне. Порожньо для IP, localhost, однослівних внутрішніх імен і не-http адрес. */
+function requestHost(url) {
+  let u; try { u = new URL(url); } catch { return ''; }
+  if (!/^https?:$/.test(u.protocol)) return '';
+  const h = u.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) || h.length > 253 || /^\d+(\.\d+){3}$/.test(h) || /\.(local|localhost|internal|lan|home)$/.test(h)) return '';
+  return h;
+}
 
 /* Адреса з того, що ввів користувач: 'olx.ua' → 'https://olx.ua/'.
    Повертає '' для некоректних адрес і для будь-яких схем, крім http/https

@@ -7,7 +7,7 @@
      users/{uid}/images/{id}    — { data }  (картинка плитки, dataURL)
      users/{uid}/images/wallpaper — { data } (власне фото фону)
 
-   Правило: виграє новіша версія (rev — час останньої зміни в мс).
+   Плитки й налаштування записуються окремо. rev лишається для старих клієнтів.
    ========================================================= */
 
 const FIREBASE_CONFIG = {
@@ -47,9 +47,9 @@ const TabixCloud = (() => {
   let user = null;
   let unsub = null;
   let unsubSess = null; // стежимо за «Вийти на всіх пристроях» (TabixSessions, account.js)
-  let cloudRev = 0;
+  let baseline = null, adoptRemote = false;
+  let syncing = false, queued = false;
   let pushTimer = null;
-  let pushing = false;
   let deleting = false; // поки видаляємо акаунт, нічого не відправляємо в хмару
   let status = { state: 'signed-out', user: null, at: null, error: null };
   const listeners = new Set();
@@ -57,8 +57,8 @@ const TabixCloud = (() => {
 
   const setStatus = (patch) => { status = { ...status, ...patch }; listeners.forEach((f) => f(status)); };
   const sig = (s) => (s ? s.length + ':' + s.slice(30, 90) + ':' + s.slice(-60) : null);
-  const userDoc = () => FB.doc(db, 'users', user.uid);
-  const imgDoc = (id) => FB.doc(db, 'users', user.uid, 'images', id);
+  const userDoc = (uid) => FB.doc(db, 'users', uid);
+  const imgDoc = (id, uid) => FB.doc(db, 'users', uid, 'images', id);
 
   /* Фото фону для хмари: документ Firestore ≤ 1 МБ */
   async function shrinkForCloud(dataUrl) {
@@ -75,66 +75,147 @@ const TabixCloud = (() => {
     return null;
   }
 
-  /* ---------- Відправити локальні дані в хмару ---------- */
-  async function push() {
-    if (!user || pushing || deleting) return;
-    pushing = true;
-    setStatus({ state: 'syncing' });
-    try {
-      const [bookmarks, settings, wallpaper, rev] = await Promise.all([
-        TabixStore.loadBookmarks(), TabixStore.loadSettings(), TabixStore.loadWallpaper(), TabixStore.getRev()
-      ]);
-      const snap = await FB.getDoc(userDoc());
-      const remote = snap.exists() ? snap.data() : {};
-      const remoteSigs = remote.imgSigs || {};
-      const imgSigs = {};
-      for (const b of bookmarks || []) {
-        if (!b.image) continue;
-        const s = sig(b.image);
-        imgSigs[b.id] = s;
-        if (remoteSigs[b.id] !== s) await FB.setDoc(imgDoc(b.id), { data: b.image });
+  // Локальна мітка останнього узгодженого стану. Не сховище даних і не частина схеми Firestore.
+  const stable = (value) => JSON.stringify(value, (_k, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v);
+  const tileMeta = ({ image, _auto, ...b }) => b;
+  const tilesKey = (bookmarks, imgSigs) => stable([bookmarks, imgSigs]);
+  const prefsKey = (settings, wallSig, texSig) => stable([settings || {}, wallSig || null, texSig || null]);
+  async function localState() {
+    const [list, settings, wallpaper, texture, rev] = await Promise.all([
+      TabixStore.loadBookmarks(), TabixStore.loadSettings(), TabixStore.loadWallpaper(),
+      TabixStore.loadTexture(), TabixStore.getRev()
+    ]);
+    const bookmarks = (list || []).map(tileMeta);
+    const imgSigs = Object.fromEntries((list || []).filter((b) => b.image).map((b) => [b.id, sig(b.image)]));
+    return { list, bookmarks, imgSigs, settings, wallpaper, texture, rev,
+      tiles: tilesKey(bookmarks, imgSigs), prefs: prefsKey(settings, sig(wallpaper), sig(texture)) };
+  }
+  async function remember(uid, keys) {
+    if (user?.uid !== uid) return;
+    baseline = { uid, ...keys };
+    await P.storage.local.set({ cloudUid: uid, cloudSyncBase: baseline });
+    if (user?.uid === uid) adoptRemote = false;
+  }
+
+  async function reconcile(snap, uid, firstOnThisDevice = false) {
+    if (user?.uid !== uid || deleting) return;
+    if (snap.metadata?.fromCache) return;
+    const remote = snap.exists() ? snap.data() : null;
+    const local = await localState();
+    if (user?.uid !== uid || deleting) return;
+    const base = baseline?.uid === uid ? baseline : null;
+    const remoteTiles = remote ? tilesKey(remote.bookmarks || [], remote.imgSigs || {}) : null;
+    const remotePrefs = remote ? prefsKey(remote.settings, remote.wallSig, remote.texSig) : null;
+    const legacyLocal = !firstOnThisDevice && local.rev > (remote?.rev || 0);
+    const dirtyTiles = !remote || (base ? local.tiles !== base.tiles : legacyLocal && local.tiles !== remoteTiles);
+    const dirtyPrefs = !remote || (base ? local.prefs !== base.prefs : legacyLocal && local.prefs !== remotePrefs);
+    const writeTiles = dirtyTiles && local.list !== null && local.tiles !== remoteTiles;
+    const writePrefs = dirtyPrefs && local.prefs !== remotePrefs;
+    const patch = {};
+    if (writeTiles) {
+      // Не видаляємо файли до запису метаданих: паралельна зміна або збій не має зламати чинні плитки.
+      // Незадіяні зображення прибере видалення акаунта.
+      for (const b of local.list) {
+        if (b.image && remote?.imgSigs?.[b.id] !== local.imgSigs[b.id]) await FB.setDoc(imgDoc(b.id, uid), { data: b.image });
       }
-      for (const id of Object.keys(remoteSigs)) if (!imgSigs[id]) await FB.deleteDoc(imgDoc(id)).catch(() => {});
-      const wallSig = await pushPicture('wallpaper', wallpaper, remote.wallSig, 'wallSync');
-      const texSig = await pushPicture('texture', await TabixStore.loadTexture(), remote.texSig, 'texSync');
-      const meta = (bookmarks || []).map(({ image, _auto, ...m }) => m);
-      await FB.setDoc(userDoc(), { bookmarks: meta, settings: settings || {}, rev, imgSigs, wallSig, texSig, updatedAt: FB.serverTimestamp() });
-      cloudRev = rev;
-      setStatus({ state: 'synced', at: Date.now(), error: null });
+      Object.assign(patch, { bookmarks: local.bookmarks, imgSigs: local.imgSigs });
+    }
+    if (writePrefs) {
+      const wallSig = await pushPicture('wallpaper', local.wallpaper, remote?.wallSig, 'wallSync', uid);
+      const texSig = await pushPicture('texture', local.texture, remote?.texSig, 'texSync', uid);
+      Object.assign(patch, { settings: local.settings || {}, wallSig, texSig });
+    }
+    if (user?.uid !== uid || deleting) return;
+    const changed = Object.keys(patch);
+    const rev = remote?.rev || 0;
+    if (changed.length) {
+      Object.assign(patch, { rev: Math.max(Date.now(), local.rev, rev + 1), updatedAt: FB.serverTimestamp() });
+      // Маска запису: зміна теми не посилає bookmarks, а зміна плитки не посилає settings.
+      await FB.setDoc(userDoc(uid), patch, { mergeFields: [...changed, 'rev', 'updatedAt'] });
+    }
+
+    const keys = { tiles: base?.tiles ?? local.tiles, prefs: base?.prefs ?? local.prefs,
+      seenTiles: base?.seenTiles, seenPrefs: base?.seenPrefs };
+    let appliedRemote = false;
+    if (writeTiles || local.tiles === remoteTiles) { keys.tiles = local.tiles; keys.seenTiles = local.tiles; }
+    else if (remote && !dirtyTiles && remoteTiles !== base?.seenTiles) {
+      const list = await remoteBookmarks(remote, local.list || [], uid);
+      if (user?.uid !== uid || deleting) return;
+      // Поки тягли картинки, користувач міг зробити нову локальну зміну.
+      if ((await localState()).tiles === local.tiles) {
+        await TabixStore.saveBookmarks(list, rev);
+        keys.tiles = (await localState()).tiles;
+        keys.seenTiles = remoteTiles;
+        appliedRemote = true;
+      } else queued = true;
+    }
+    if (writePrefs || local.prefs === remotePrefs) {
+      keys.prefs = local.prefs;
+      keys.seenPrefs = writePrefs ? prefsKey(patch.settings, patch.wallSig, patch.texSig) : remotePrefs;
+    } else if (remote && !dirtyPrefs && remotePrefs !== base?.seenPrefs) {
+      if ((await localState()).prefs === local.prefs && user?.uid === uid && !deleting) {
+        await pullPicture('wallpaper', remote.wallSig, 'wallSync', (d) => TabixStore.saveWallpaper(d), uid);
+        await pullPicture('texture', remote.texSig, 'texSync', (d) => TabixStore.saveTexture(d), uid);
+        if (remote.settings && stable(await TabixStore.loadSettings()) === stable(local.settings)) {
+          await TabixStore.saveSettings(remote.settings, rev);
+        }
+        const applied = await localState();
+        keys.prefs = prefsKey(remote.settings ?? local.settings, sig(applied.wallpaper), sig(applied.texture));
+        keys.seenPrefs = remotePrefs;
+        appliedRemote = true;
+        if (applied.prefs !== keys.prefs) queued = true;
+      } else queued = true;
+    }
+    await remember(uid, keys);
+    if (user?.uid !== uid || deleting) return;
+    setStatus({ state: 'synced', at: Date.now(), error: null });
+    if (appliedRemote) onRemoteApplied();
+  }
+
+  async function sync() {
+    if (!user || deleting) return;
+    if (syncing) { queued = true; return; }
+    const uid = user.uid;
+    syncing = true;
+    try {
+      await reconcile(await FB.getDoc(userDoc(uid)), uid, adoptRemote);
     } catch (e) {
-      setStatus({ state: 'error', error: String(e && e.message || e) });
+      if (user?.uid === uid) setStatus({ state: 'error', error: String(e.message || e) });
     } finally {
-      pushing = false;
+      syncing = false;
+      if (queued) { queued = false; schedulePush(150); }
     }
   }
+
   /* Своє фото й своя текстура: у хмару лише коли змінились; повертає підпис для документа користувача */
-  async function pushPicture(name, dataUrl, remoteSig, syncKey) {
+  async function pushPicture(name, dataUrl, remoteSig, syncKey, uid) {
     const st = (await P.storage.local.get(syncKey))[syncKey] || {};
     if (!dataUrl) return remoteSig || null;
     if (st.localSig === sig(dataUrl)) return st.cloudSig || remoteSig || null;
     const small = await shrinkForCloud(dataUrl);
     if (!small) return remoteSig || null;
-    await FB.setDoc(imgDoc(name), { data: small });
+    if (user?.uid !== uid || deleting) return remoteSig || null;
+    await FB.setDoc(imgDoc(name, uid), { data: small });
     const s = sig(dataUrl);
     await P.storage.local.set({ [syncKey]: { localSig: s, cloudSig: s } });
     return s;
   }
-  async function pullPicture(name, remoteSig, syncKey, save) {
+  async function pullPicture(name, remoteSig, syncKey, save, uid) {
     if (!remoteSig) return;
     const st = (await P.storage.local.get(syncKey))[syncKey] || {};
     if (st.cloudSig === remoteSig) return;
-    const d = await FB.getDoc(imgDoc(name));
-    if (d.exists() && isDataImage(d.data().data)) {
+    const d = await FB.getDoc(imgDoc(name, uid));
+    if (user?.uid === uid && !deleting && d.exists() && isDataImage(d.data().data)) {
       await save(d.data().data);
       await P.storage.local.set({ [syncKey]: { localSig: sig(d.data().data), cloudSig: remoteSig } });
     }
   }
-  function schedulePush(delay = 1500) { clearTimeout(pushTimer); pushTimer = setTimeout(push, delay); }
+  function schedulePush(delay = 1500) { clearTimeout(pushTimer); pushTimer = setTimeout(sync, delay); }
 
   /* ---------- Застосувати дані з хмари ---------- */
-  async function applyRemote(remote) {
-    setStatus({ state: 'syncing' });
-    const local = (await TabixStore.loadBookmarks()) || [];
+  async function remoteBookmarks(remote, local, uid) {
     const localById = new Map(local.map((b) => [b.id, b]));
     const list = [];
     for (const m of remote.bookmarks || []) {
@@ -144,43 +225,36 @@ const TabixCloud = (() => {
         const have = localById.get(m.id);
         if (have && have.image && sig(have.image) === want) b.image = have.image;
         else {
-          const d = await FB.getDoc(imgDoc(m.id));
+          const d = await FB.getDoc(imgDoc(m.id, uid));
           if (d.exists() && isDataImage(d.data().data)) b.image = d.data().data;
         }
       }
       list.push(b);
     }
-    await pullPicture('wallpaper', remote.wallSig, 'wallSync', (d) => TabixStore.saveWallpaper(d));
-    await pullPicture('texture', remote.texSig, 'texSync', (d) => TabixStore.saveTexture(d));
-    cloudRev = remote.rev;
-    await TabixStore.saveBookmarks(list, remote.rev);
-    if (remote.settings) await TabixStore.saveSettings(remote.settings, remote.rev);
-    setStatus({ state: 'synced', at: Date.now(), error: null });
-    onRemoteApplied();
+    return list;
   }
 
   /* ---------- Початок сесії ---------- */
   async function startSync() {
+    const uid = user.uid;
     const linked = (await P.storage.local.get('cloudUid')).cloudUid;
-    const firstOnThisDevice = linked !== user.uid;
+    const firstOnThisDevice = linked !== uid;
     // «Вийти на всіх пристроях»: новий вхід на пристрої запам'ятовує лічильник; якщо його відтоді збільшили, виходимо
-    const sessRef = FB.doc(db, ...TabixSessions.path(user.uid));
+    const sessRef = FB.doc(db, ...TabixSessions.path(uid));
     const remoteEpoch = TabixSessions.epochOf(await FB.getDoc(sessRef));
     let { cloudEpoch } = await P.storage.local.get('cloudEpoch');
     if (firstOnThisDevice || !Number.isInteger(cloudEpoch)) { cloudEpoch = remoteEpoch; await P.storage.local.set({ cloudEpoch }); }
     else if (TabixSessions.revoked(cloudEpoch, remoteEpoch)) { await signOutHere(); return; }
-    const snap = await FB.getDoc(userDoc());
-    const localRev = await TabixStore.getRev();
-    if (snap.exists() && (firstOnThisDevice || snap.data().rev > localRev)) await applyRemote(snap.data());
-    else if (!snap.exists() || localRev > snap.data().rev) await push();
-    else { cloudRev = snap.data().rev; setStatus({ state: 'synced', at: Date.now() }); }
-    await P.storage.local.set({ cloudUid: user.uid });
+    const { cloudSyncBase } = await P.storage.local.get('cloudSyncBase');
+    if (user?.uid !== uid || deleting) return;
+    baseline = !firstOnThisDevice && cloudSyncBase?.uid === uid ? cloudSyncBase : null;
+    adoptRemote = firstOnThisDevice;
+    await sync();
+    if (user?.uid !== uid || deleting) return;
 
-    unsub = FB.onSnapshot(userDoc(), async (d) => {
-      if (!d.exists() || d.metadata.hasPendingWrites) return;
-      const r = d.data();
-      if (r.rev > (await TabixStore.getRev())) applyRemote(r);
-      else cloudRev = Math.max(cloudRev, r.rev || 0);
+    unsub = FB.onSnapshot(userDoc(uid), { includeMetadataChanges: true }, (d) => {
+      if (user?.uid !== uid || !d.exists() || d.metadata.hasPendingWrites || d.metadata.fromCache) return;
+      schedulePush(150);
     }, (e) => setStatus({ state: 'error', error: String(e.message || e) }));
     unsubSess = FB.onSnapshot(sessRef, (d) => { if (TabixSessions.revoked(cloudEpoch, TabixSessions.epochOf(d))) signOutHere(); }, () => {});
   }
@@ -189,12 +263,14 @@ const TabixCloud = (() => {
   async function signOutHere() {
     if (unsubSess) { unsubSess(); unsubSess = null; }
     if (FB) await FB.signOut(auth);
-    await P.storage.local.remove(['cloudUid', 'cloudEpoch', 'pendingDelete']);
+    await P.storage.local.remove(['cloudUid', 'cloudEpoch', 'pendingDelete', 'cloudSyncBase']);
   }
 
   async function onAuth(u) {
     if (unsub) { unsub(); unsub = null; }
     if (unsubSess) { unsubSess(); unsubSess = null; }
+    clearTimeout(pushTimer);
+    baseline = null; adoptRemote = false;
     user = u;
     if (!u) { if (!deleting) setStatus({ state: 'signed-out', user: null }); return; }
     setStatus({ state: 'syncing', user: { email: u.email, name: u.displayName, photo: u.photoURL } });
@@ -225,8 +301,8 @@ const TabixCloud = (() => {
       setStatus({ state: 'error', error }); deleteState({ error });
       return 'error';
     }
-    await P.storage.local.remove(['pendingDelete', 'cloudUid', 'cloudEpoch', 'wallSync', 'texSync']);
-    user = null; cloudRev = 0;
+    await P.storage.local.remove(['pendingDelete', 'cloudUid', 'cloudEpoch', 'wallSync', 'texSync', 'cloudSyncBase']);
+    user = null; baseline = null;
     setStatus({ state: 'signed-out', user: null, error: null });
     deleting = false;
     deleteState('done');
@@ -325,7 +401,9 @@ const TabixCloud = (() => {
     /* Викликати після будь-якої локальної зміни */
     async localChanged() {
       if (!user || deleting) return;
-      if ((await TabixStore.getRev()) > cloudRev) schedulePush();
+      const uid = user.uid;
+      const local = await localState();
+      if (user?.uid === uid && (baseline?.uid !== uid || local.tiles !== baseline.tiles || local.prefs !== baseline.prefs)) schedulePush();
     }
   };
 })();

@@ -14,8 +14,15 @@ async function syncLang() {
     chrome.contextMenus.create({ id: 'tabix-add-page', title: tr('bg.addPage'), contexts: ['page'] });
     chrome.contextMenus.create({ id: 'tabix-add-link', title: tr('bg.addLink'), contexts: ['link'] });
   });
-  chrome.action.setTitle({ title: tr('bg.addPage') });
+  // «Панель tydo» в кнопці розширення: кнопка відкриває меню tydo; інакше вона одразу додає сторінку
+  inAction = !!(s && s.corner === 'action');
+  chrome.action.setPopup({ popup: inAction ? 'popup.html' : '' });
+  chrome.action.setTitle({ title: actionTitle() });
 }
+let inAction = false;
+const actionTitle = () => (inAction ? 'tydo' : tr('bg.addPage'));
+// service worker прокидається без стану: згадуємо, де панель tydo, для підпису кнопки після значка «Додано»
+TabixStore.loadSettings().then((st) => { inAction = !!(st && st.corner === 'action'); }).catch(() => {});
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings) syncLang(); });
 chrome.runtime.onStartup.addListener(syncLang);
 
@@ -46,6 +53,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 chrome.action.onClicked.addListener((tab) => addFromTab(tab));
+// «Додати цю сторінку» з меню в кнопці розширення (popup.html)
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.type !== 'tydo-add-active' || sender.id !== chrome.runtime.id) return;
+  if (!sender.url || !sender.url.startsWith(chrome.runtime.getURL('popup.html'))) return;
+  chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => addFromTab(tab)).finally(() => sendResponse({ ok: true }));
+  return true;
+});
 chrome.commands.onCommand.addListener((cmd, tab) => { if (cmd === 'add-current-page' && tab) addFromTab(tab); });
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'tabix-add-page' && tab) addFromTab(tab);
@@ -110,6 +124,6 @@ function flash(tabId, text, color, title) {
   chrome.action.setTitle({ tabId, title });
   setTimeout(() => {
     chrome.action.setBadgeText({ tabId, text: '' });
-    chrome.action.setTitle({ tabId, title: tr('bg.addPage') });
+    chrome.action.setTitle({ tabId, title: actionTitle() });
   }, 2500);
 }

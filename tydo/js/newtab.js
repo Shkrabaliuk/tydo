@@ -36,6 +36,8 @@ let customTexture = null; // своя текстура: маленька кар�
 let wallTab = null;       // відкритий розділ у вікні шпалер: color · texture · image
 let photo = null; // фото дня: { url, thumb, title, caption, page, day } з potd.js
 let editing = false;
+let filterText = ''; // швидкий перехід з клавіатури: що надруковано
+let firstRun = false; // сховище порожнє: нова людина (або щойно очищене розширення)
 
 const $ = (s) => document.querySelector(s);
 const grid = $('#grid');
@@ -105,6 +107,7 @@ function render() {
   if (settings.addAt === 'grid' || !bookmarks.length) grid.append(add); // порожня сітка завжди має «+»
   $('#t-add').hidden = settings.addAt !== 'menu';
   if (keep) focusTile(keep.id, keep.del, keep.add);
+  if (filterText) applyFilter();
 }
 /* Фокус на плитку з цим id (або на її «−»); якщо такої вже немає — на «+» чи першу плитку */
 function focusTile(id, del, add) {
@@ -469,8 +472,13 @@ function applySettings() {
   document.body.classList.toggle('no-weather', !settings.weather || !settings.city);
   document.body.classList.toggle('no-city', !settings.showCity);
   TabixWeather.update(settings);
-  $('#controls').dataset.corner = settings.corner;
-  $('#menu-handle').dataset.corner = settings.corner;
+  // «У кнопці розширення»: панель tydo на сторінці ховаємо, лишається тільки «Готово» під час редагування.
+  // У вебверсії такої кнопки немає, тож там панель стоїть у нижньому правому куті
+  const inAction = settings.corner === 'action';
+  const corner = inAction ? 'br' : settings.corner;
+  document.body.classList.toggle('menu-action', inAction && TabixPlatform.kind === 'extension');
+  $('#controls').dataset.corner = corner;
+  $('#menu-handle').dataset.corner = corner;
   // фон
   const w = settings.wallpaper;
   const assets = { photo, custom: customWallpaper, texture: customTexture };
@@ -602,16 +610,20 @@ function syncSettingsUi() {
   // кути
   const cs = $('#s-corner');
   cs.textContent = '';
-  for (const v of ['tl', 'tr', 'bl', 'br']) {
+  const places = ['tl', 'tr', 'bl', 'br'];
+  if (TabixPlatform.kind === 'extension') places.push('action'); // кнопка на панелі браузера є лише в розширенні
+  for (const v of places) {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.v = v;
     b.setAttribute('aria-label', tr('corner.' + v)); b.title = tr('corner.' + v);
+    if (v === 'action') setSvg(b, TabixMaterial.svg('puzzle', 18));
     b.classList.toggle('on', settings.corner === v);
     b.addEventListener('click', () => { settings.corner = v; saveSettings(); applySettings(); syncSettingsUi(); });
     cs.append(b);
   }
-  const cn = tr('corner.' + settings.corner);
-  $('#corner-name').textContent = cn.charAt(0).toUpperCase() + cn.slice(1); // «Нижній правий кут»
+  const shown = settings.corner === 'action' && TabixPlatform.kind !== 'extension' ? 'br' : settings.corner;
+  const cn = tr('corner.' + shown);
+  $('#corner-name').textContent = cn.charAt(0).toUpperCase() + cn.slice(1) + (shown === 'action' ? '. ' + tr('corner.actionNote') : ''); // «Нижній правий кут»
 }
 
 $('#s-labels').addEventListener('change', (e) => { settings.labels = e.target.checked; saveSettings(); applySettings(); });
@@ -748,7 +760,7 @@ $('#t-settings').addEventListener('click', () => { showControls(false); TabixClo
 document.addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
   if (e.key === 'Escape' && drag) { endDrag(false); return; }
-  const anyDlg = editor.open || settingsDlg.open || wallDlg.open || aboutDlg.open || delDlg.open;
+  const anyDlg = editor.open || settingsDlg.open || wallDlg.open || aboutDlg.open || delDlg.open || welcomeDlg.open;
   if (e.key === 'Escape' && editing && !anyDlg) {
     // вихід з редагування: фокус лишається на плитці; якщо його ніде не було або він на «Готово» (зараз зникне) —
     // повертаємо на олівець, з якого ввійшли
@@ -764,7 +776,20 @@ document.addEventListener('keydown', (e) => {
     if (inPanel) handle.focus();
     return;
   }
-  if (e.key === '/' && !typing && !anyDlg && settings.search) { e.preventDefault(); $('#q').focus(); }
+  if (e.key === '/' && !typing && !anyDlg && settings.search) { e.preventDefault(); $('#q').focus(); return; }
+  // швидкий перехід: лише коли фокус не в полі, немає вікон і не йде редагування
+  if (typing || anyDlg || editing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' && filterText) { clearFilter(); return; }
+  if (e.key === 'Backspace' && filterText) { filterText = filterText.slice(0, -1); applyFilter(); e.preventDefault(); return; }
+  if (e.key === 'Enter' && filterText) {
+    const first = applyFilter();
+    if (first) { e.preventDefault(); first.querySelector('a.tile').click(); clearFilter(); }
+    return;
+  }
+  if (e.key.length === 1 && e.key !== ' ' && (filterText || /\S/.test(e.key)) && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#controls'))) {
+    filterText += e.key;
+    applyFilter();
+  }
 });
 
 /* ---------- Акаунт ---------- */
@@ -867,6 +892,92 @@ function syncWallThumbs() {
 }
 setInterval(() => { if (lastStatus && settingsDlg.open) renderAccount(lastStatus); }, 30000);
 
+
+
+/* ---------- Команди з кнопки розширення (popup.html відкриває newtab.html#settings тощо) ---------- */
+function runHashCommand() {
+  const cmd = location.hash.slice(1);
+  if (!cmd) return;
+  history.replaceState(null, '', location.pathname);
+  const btn = { settings: '#t-settings', wallpapers: '#t-wall', about: '#t-about', edit: '#t-edit' }[cmd];
+  if (btn) $(btn).click();
+  else if (cmd === 'add') openEditor(null);
+}
+window.addEventListener('hashchange', runHashCommand);
+
+/* ---------- Перший запуск: з чого почати ---------- */
+// Стартові плитки вже збережені; тут людина може замінити їх закладками з панелі браузера або почати з порожньої сітки.
+const welcomeDlg = $('#welcome');
+const MAX_IMPORT = 48;
+const urlKey = (url) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '').toLowerCase();
+function tilesFromBookmarks(list, existing = []) {
+  const seen = new Set(existing.map((b) => urlKey(b.url)));
+  const out = [];
+  for (const { title, url } of list) {
+    const key = urlKey(url);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: uid(), name: title.trim().slice(0, 40), url, icon: 'site', bg: 'auto', image: null, auto: null });
+    if (out.length >= MAX_IMPORT) break;
+  }
+  return out;
+}
+welcomeDlg.querySelector('[data-v="bookmarks"]').hidden = !TabixPlatform.canReadBookmarks;
+welcomeDlg.querySelector('.starts').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-v]');
+  if (!btn) return;
+  const v = btn.dataset.v;
+  if (v === 'empty') { bookmarks = []; saveBookmarks(); render(); }
+  if (v === 'bookmarks') {
+    // дозвіл питаємо першим же кроком, поки діє натискання людини
+    const busy = welcomeDlg.querySelectorAll('.starts button');
+    busy.forEach((b) => { b.disabled = true; });
+    let list = null;
+    try { list = await TabixPlatform.bookmarkBar(); } catch { list = null; }
+    busy.forEach((b) => { b.disabled = false; });
+    const tiles = list ? tilesFromBookmarks(list) : [];
+    if (!list) toast(tr('toast.noPermission'));
+    else if (!tiles.length) toast(tr('toast.noBookmarks'));
+    else { bookmarks = tiles; saveBookmarks(); render(); toast(tr('toast.imported', { n: tiles.length })); }
+  }
+  welcomeDlg.close();
+});
+
+// Те саме для тих, хто вже користується: «Налаштування → Плитки → Закладки браузера» додає нові сайти в кінець
+$('#s-import-row').hidden = !TabixPlatform.canReadBookmarks;
+$('#s-import').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  let list = null;
+  try { list = await TabixPlatform.bookmarkBar(); } catch { list = null; }
+  btn.disabled = false;
+  const tiles = list ? tilesFromBookmarks(list, bookmarks).slice(0, Math.max(0, MAX_IMPORT)) : [];
+  if (!list) toast(tr('toast.noPermissionShort'));
+  else if (!tiles.length) toast(tr('toast.noNew'));
+  else { bookmarks = bookmarks.concat(tiles); saveBookmarks(); render(); toast(tr('toast.imported', { n: tiles.length })); }
+});
+
+/* ---------- Швидкий перехід з клавіатури ----------
+   Друкуєте, коли фокус не в полі: плитки фільтруються за назвою й адресою, Enter відкриває першу, Esc скидає. */
+function applyFilter() {
+  const q = filterText.toLowerCase();
+  document.body.classList.toggle('filtering', !!q);
+  let first = null;
+  for (const cell of grid.querySelectorAll('.cell')) {
+    const b = bookmarks.find((x) => x.id === cell.dataset.id);
+    const hit = !q || (b && ((b.name || '').toLowerCase().includes(q) || hostOf(b.url).toLowerCase().includes(q)));
+    cell.classList.toggle('miss', !hit);
+    cell.classList.toggle('first', !!q && hit && !first);
+    if (q && hit && !first) first = cell;
+  }
+  const hint = $('#filter-hint');
+  hint.hidden = !q;
+  if (q) hint.textContent = tr(first ? 'filter.hint' : 'filter.none', { q: filterText });
+  return first;
+}
+function clearFilter() { if (filterText) { filterText = ''; applyFilter(); } }
+document.addEventListener('pointerdown', clearFilter);
+
 /* ---------- Старт ---------- */
 async function loadAll() {
   const [bm, st, wall, texture] = await Promise.all([TabixStore.loadBookmarks(), TabixSettings.load(), TabixStore.loadWallpaper(), TabixStore.loadTexture()]);
@@ -874,7 +985,7 @@ async function loadAll() {
   customWallpaper = wall;
   customTexture = texture;
   if (bm) bookmarks = bm;
-  else { bookmarks = defaultBookmarks(); saveBookmarks(); }
+  else { bookmarks = defaultBookmarks(); saveBookmarks(); firstRun = true; }
 }
 
 (async function init() {
@@ -882,6 +993,9 @@ async function loadAll() {
   await loadAll();
   applySettings();
   render();
+  // лише в розширенні: у вебверсію часто приходять із «Поділитися», там вікно заважало б
+  if (firstRun && TabixPlatform.kind === 'extension') welcomeDlg.showModal();
+  else runHashCommand();
 
   // вебверсія: сайт, яким поділились з іншого застосунку (Android «Поділитися» → tydo)
   // або посилання виду app.tydo.page/?url=…

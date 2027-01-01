@@ -27,6 +27,8 @@ const TabixCloud = (() => {
      або відкрито налаштування (щоб кнопка «Увійти» спрацювала миттєво). */
   const FIREBASE_SRC = (document.currentScript && document.currentScript.dataset.firebase) || 'vendor/firebase.js';
   let FB = null, auth = null, db = null, loading = null;
+  const NOTIFY_KEY = '97292d67-1dc2-4997-a370-3df2c12a87da'; // Web3Forms: публічний ключ форми (site-src/config.json → web3formsKey)
+
   function ensureFirebase() {
     if (loading) return loading;
     loading = new Promise((resolve, reject) => {
@@ -268,10 +270,25 @@ const TabixCloud = (() => {
   return {
     available: true,
     /* «Попросити гарну плитку» (ADR 0017): у хмару йде лише домен і час, без входу й без даних людини */
+    // Два канали, щоб запит не загубився: запис у Firestore (лічильник, які сайти просять найчастіше)
+    // і лист автору через Web3Forms (той самий публічний ключ, що й у формі «Написати нам» на сайті).
+    // Вдалося хоч одне — запит надіслано.
     async requestPreset(domain) {
-      await ensureFirebase();
-      const id = (crypto.randomUUID ? crypto.randomUUID() : uid() + uid()).replace(/-/g, '');
-      await FB.setDoc(FB.doc(db, 'presetRequests', id), { domain, t: FB.serverTimestamp() });
+      const toCloud = (async () => {
+        await ensureFirebase();
+        const id = (crypto.randomUUID ? crypto.randomUUID() : uid() + uid()).replace(/-/g, '');
+        await FB.setDoc(FB.doc(db, 'presetRequests', id), { domain, t: FB.serverTimestamp() });
+      })();
+      const toMail = fetch('https://api.web3forms.com/submit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ access_key: NOTIFY_KEY, subject: 'tydo: просять плитку для ' + domain, from_name: 'tydo',
+          message: 'Сайт: ' + domain + '\nЗвідки: ' + (P.kind === 'web' ? 'вебверсія' : 'розширення') + ' ' + (P.version || '') })
+      }).then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.success) throw new Error(j.message || String(r.status));
+      });
+      const res = await Promise.allSettled([toCloud, toMail]);
+      if (res.every((x) => x.status === 'rejected')) throw res[0].reason;
     },
     async init({ onApplied } = {}) {
       if (onApplied) onRemoteApplied = onApplied;

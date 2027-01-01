@@ -27,6 +27,7 @@
 
     <main id="grid" aria-label="Плитки" data-i18n-attr="aria-label:grid.label"></main>
 
+    <p id="filter-hint" role="status" hidden></p>
     <p id="edit-hint" role="status" hidden data-i18n="edit.hint">Перетягуйте плитки або переставляйте стрілками, щоб змінити порядок · натисніть на плитку, щоб змінити назву, адресу чи значок</p>
   </div>
 
@@ -137,6 +138,7 @@
           <div class="row"><span data-i18n="settings.gap">Відступи між плитками</span><div class="seg" id="s-gap" data-key="gap"></div></div>
           <label class="row"><span data-i18n="settings.labels">Назви під плитками</span><input id="s-labels" type="checkbox" class="switch"></label>
           <div class="row"><span data-i18n="settings.openIn">Відкривати сайт</span><div class="seg" id="s-openin" data-key="openIn"></div></div>
+          <div class="row tall" id="s-import-row"><span class="two"><span data-i18n="settings.import">Закладки браузера</span><small data-i18n="settings.importNote">Додамо сайти з панелі закладок, яких ще немає серед плиток</small></span><button type="button" class="soft" id="s-import" data-i18n="settings.importBtn">Взяти</button></div>
         </div>
       </section>
 
@@ -240,6 +242,19 @@
           <button type="button" class="destructive" id="del-go" data-i18n="delete.confirm">Видалити назавжди</button>
         </span>
       </footer>
+    </form>
+  </dialog>
+
+  <!-- Перший запуск: з чого почати (docs/IDEAS.md, 1.5). Лише в розширенні -->
+  <dialog id="welcome" class="confirm" aria-labelledby="w-title" aria-describedby="w-text">
+    <form method="dialog" class="sheet">
+      <header class="sheet-head"><h2 id="w-title" data-i18n="welcome.title">З чого почнемо?</h2></header>
+      <p id="w-text" data-i18n="welcome.text">Плитки можна змінити будь-коли.</p>
+      <div class="starts">
+        <button type="button" data-v="starter" autofocus><span class="mi" data-mi="tiles" data-size="22"></span><span><b data-i18n="welcome.starter">Стартові плитки</b><small data-i18n="welcome.starterNote">Gmail, YouTube, Диск і ще кілька сайтів</small></span></button>
+        <button type="button" data-v="bookmarks"><span class="mi" data-mi="bookmarks" data-size="22"></span><span><b data-i18n="welcome.bookmarks">Сайти з панелі закладок</b><small data-i18n="welcome.bookmarksNote">Браузер спитає дозволу прочитати закладки</small></span></button>
+        <button type="button" data-v="empty"><span class="mi" data-mi="add" data-size="22"></span><span><b data-i18n="welcome.empty">Порожня сітка</b><small data-i18n="welcome.emptyNote">Додасте сайти самі</small></span></button>
+      </div>
     </form>
   </dialog>
 

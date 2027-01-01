@@ -133,6 +133,14 @@ function drawPreset(el, p, bg) {
   el.style.background = `linear-gradient(180deg, ${shade(hex, 0.15)}, ${shade(hex, -0.12)})`;
   el.style.color = bg && bg !== 'auto' ? (isLight(hex) ? '#1d1d1f' : '#fff') : p.fg;
   el.classList.toggle('doc', !!p.doc);
+  if (p.art) { // кольоровий логотип на всю плитку: свій колір тут не підставляємо, інакше логотип не впізнати
+    el.style.background = '#' + p.color;
+    const img = document.createElement('img');
+    img.className = 'cover'; img.alt = ''; img.decoding = 'async';
+    img.src = new URL(p.art, document.baseURI).href;
+    el.append(img);
+    return;
+  }
   if (p.glyph) {
     // Знак — окремий SVG-файл, накладений маскою: браузер вантажить лише видимі,
     // а колір береться з color (currentColor), як і раніше.

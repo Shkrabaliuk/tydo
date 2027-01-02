@@ -42,8 +42,31 @@ let firstRun = false; // сховище порожнє: нова людина (�
 const $ = (s) => document.querySelector(s);
 const grid = $('#grid');
 
-function syncError() { toast(tr('toast.syncError')); }
-const saveBookmarks = () => TabixStore.saveBookmarks(bookmarks).catch(syncError);
+function syncError(err) {
+  const code = err?.message;
+  toast(tr(code === 'incomplete' ? 'toast.incomplete' : code === 'conflict' ? 'toast.conflict' : 'toast.syncError'));
+}
+const copyTiles = list => list.map(b => ({ ...b }));
+let baseTiles = [], writes = 0, tileOwner, recovery = false;
+async function saveBookmarks() {
+  if (recovery) return false;
+  const base = baseTiles, next = copyTiles(bookmarks);
+  baseTiles = next;
+  writes++;
+  try {
+    await TabixStore.saveEdits(base, next, tileOwner);
+    return true;
+  } catch (err) {
+    syncError(err);
+    if (baseTiles === next) {
+      try {
+        const actual = await TabixStore.loadBookmarks();
+        if (baseTiles === next && actual) { bookmarks = actual; baseTiles = copyTiles(actual); render(); }
+      } catch { /* зберігаємо останнє відображення до повторного читання */ }
+    }
+    return false;
+  } finally { writes--; }
+}
 TabixSettings.onError(syncError);
 const saveSettings = () => TabixSettings.save(settings);
 
@@ -99,6 +122,7 @@ function render() {
     grid.append(cell);
   }
 
+  if (recovery) return;
   const add = document.createElement('button');
   add.type = 'button'; add.className = 'add';
   add.setAttribute('aria-label', tr('menu.add'));
@@ -833,7 +857,9 @@ function renderAccount(st) {
   const t = document.createElement('span'); t.className = 'two';
   const n = document.createElement('span'); n.textContent = st.user.name || st.user.email;
   const sm = document.createElement('small');
-  sm.textContent = st.state === 'syncing' ? tr('account.syncing') : st.state === 'error' ? tr('account.error', { error: st.error })
+  sm.textContent = st.state === 'syncing' ? tr('account.syncing')
+    : st.state === 'error' ? (st.error === 'local-unreadable' ? tr('account.unreadable') : tr('account.error', { error: st.error }))
+    : st.state === 'confirm-move' ? tr('account.moveQ')
     : st.state === 'delete-pending' ? tr('account.deletePending') : tr('account.synced', { when: timeAgo(st.at) });
   if (st.state === 'error') sm.className = 'err';
   t.append(n, sm); who.append(t);
@@ -842,6 +868,21 @@ function renderAccount(st) {
   out.addEventListener('click', () => TabixCloud.signOut());
   row.append(who, out);
   box.append(row);
+  // на пристрої плитки іншого акаунта, а хмара цього акаунта порожня: без згоди нічого не переносимо
+  if (st.state === 'confirm-move') {
+    const mv = document.createElement('div');
+    mv.className = 'row tall'; mv.id = 'move-row';
+    const yes = document.createElement('button');
+    yes.type = 'button'; yes.className = 'primary small'; yes.textContent = tr('account.moveYes');
+    yes.addEventListener('click', () => TabixCloud.resolveMove(true));
+    const no = document.createElement('button');
+    no.type = 'button'; no.className = 'soft gray small'; no.textContent = tr('account.moveNo');
+    no.addEventListener('click', () => TabixCloud.resolveMove(false));
+    const note = document.createElement('small'); note.className = 'muted'; note.textContent = tr('account.moveNote');
+    const btns = document.createElement('span'); btns.className = 'btns'; btns.append(no, yes);
+    mv.append(note, btns);
+    box.append(mv);
+  }
   // видалення акаунта: окремий рядок, щоб небезпечна дія не стояла поруч із «Вийти»
   const del = document.createElement('div');
   del.className = 'row tall';
@@ -909,12 +950,12 @@ window.addEventListener('hashchange', runHashCommand);
 // Стартові плитки вже збережені; тут людина може замінити їх закладками з панелі браузера або почати з порожньої сітки.
 const welcomeDlg = $('#welcome');
 const MAX_IMPORT = 48;
-const urlKey = (url) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '').toLowerCase();
+
 function tilesFromBookmarks(list, existing = []) {
-  const seen = new Set(existing.map((b) => urlKey(b.url)));
+  const seen = new Set(existing.map((b) => bookmarkUrlKey(b.url)));
   const out = [];
   for (const { title, url } of list) {
-    const key = urlKey(url);
+    const key = bookmarkUrlKey(url);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({ id: uid(), name: title.trim().slice(0, 40), url, icon: 'site', bg: 'auto', image: null, auto: null });
@@ -938,7 +979,7 @@ welcomeDlg.querySelector('.starts').addEventListener('click', async (e) => {
     const tiles = list ? tilesFromBookmarks(list) : [];
     if (!list) toast(tr('toast.noPermission'));
     else if (!tiles.length) toast(tr('toast.noBookmarks'));
-    else { bookmarks = tiles; saveBookmarks(); render(); toast(tr('toast.imported', { n: tiles.length })); }
+    else { bookmarks = tiles; if (await saveBookmarks()) { render(); toast(tr('toast.imported', { n: tiles.length })); } }
   }
   welcomeDlg.close();
 });
@@ -954,7 +995,7 @@ $('#s-import').addEventListener('click', async (e) => {
   const tiles = list ? tilesFromBookmarks(list, bookmarks).slice(0, Math.max(0, MAX_IMPORT)) : [];
   if (!list) toast(tr('toast.noPermissionShort'));
   else if (!tiles.length) toast(tr('toast.noNew'));
-  else { bookmarks = bookmarks.concat(tiles); saveBookmarks(); render(); toast(tr('toast.imported', { n: tiles.length })); }
+  else { bookmarks = bookmarks.concat(tiles); if (await saveBookmarks()) { render(); toast(tr('toast.imported', { n: tiles.length })); } }
 });
 
 /* ---------- Швидкий перехід з клавіатури ----------
@@ -980,17 +1021,45 @@ document.addEventListener('pointerdown', clearFilter);
 
 /* ---------- Старт ---------- */
 async function loadAll() {
+  const owner = await TabixStore.currentOwner();
   const [bm, st, wall, texture] = await Promise.all([TabixStore.loadBookmarks(), TabixSettings.load(), TabixStore.loadWallpaper(), TabixStore.loadTexture()]);
+  if (owner !== await TabixStore.currentOwner()) throw new Error('conflict');
+  tileOwner = owner;
   settings = st;
   customWallpaper = wall;
   customTexture = texture;
   if (bm) bookmarks = bm;
-  else { bookmarks = defaultBookmarks(); saveBookmarks(); firstRun = true; }
+  else {
+    const initial = await TabixStore.initialize(defaultBookmarks());
+    bookmarks = initial || await TabixStore.loadBookmarks();
+    firstRun = !!initial;
+  }
+  baseTiles = copyTiles(bookmarks);
 }
 
 (async function init() {
-  await TabixStore.migrateFromV1();
-  await loadAll();
+  try {
+    await TabixStore.migrateFromV1();
+    await loadAll();
+  } catch (err) {
+    // Не запускаємо синхронізацію і не створюємо стартовий набір з неповних даних.
+    recovery = true;
+    $('#controls').inert = true;
+    $('#menu-handle').inert = true;
+    const backup = await TabixStore.lastGood().catch(() => null);
+    if (backup) {
+      settings = await TabixSettings.load().catch(() => ({ ...DEFAULT_SETTINGS }));
+      bookmarks = backup;
+      applySettings();
+      render();
+    }
+    syncError(err);
+    clearTimeout(toastTimer);
+    TabixPlatform.storage.onChanged((changes, area) => {
+      if (area === 'sync') TabixStore.loadBookmarks().then(list => { if (list) location.reload(); }).catch(() => {});
+    });
+    return;
+  }
   applySettings();
   render();
   // лише в розширенні: у вебверсію часто приходять із «Поділитися», там вікно заважало б
@@ -1015,17 +1084,24 @@ async function loadAll() {
   // зміни з інших пристроїв або з кнопки «Додати в tydo»
   {
     let t = null;
-    TabixPlatform.storage.onChanged((changes, area) => {
-      if (area !== 'sync') return;
-      clearTimeout(t);
-      t = setTimeout(async () => {
-        if (editor.open || drag || TabixSettings.pending) return;
+    async function refresh() {
+      if (editor.open || drag || TabixSettings.pending || writes) {
+        clearTimeout(t);
+        t = setTimeout(refresh, 300);
+        return;
+      }
+      try {
         await loadAll();
         applySettings();
         render();
         if (settingsDlg.open || wallDlg.open) syncSettingsUi();
-        TabixCloud.localChanged();
-      }, 300);
+        await TabixCloud.localChanged();
+      } catch (err) { syncError(err); }
+    }
+    TabixPlatform.storage.onChanged((changes, area) => {
+      if (area !== 'sync' && !(area === 'local' && (changes.cloudUid || changes.cloudOwnerUid))) return;
+      clearTimeout(t);
+      t = setTimeout(refresh, 300);
     });
   }
 })();

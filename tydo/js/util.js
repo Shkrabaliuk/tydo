@@ -52,3 +52,8 @@ function isNewerVersion(a, b) {
 function isDataImage(s) {
   return typeof s === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s);
 }
+
+// URL нормалізує регістр хоста, залишаючи шлях, параметри й фрагмент без змін.
+function bookmarkUrlKey(value) {
+  try { return new URL(value).href; } catch { return value; }
+}

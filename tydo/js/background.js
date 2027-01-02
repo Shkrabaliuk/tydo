@@ -69,7 +69,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 const isWeb = (u) => /^https?:\/\//i.test(u || '');
-const sameUrl = (a, b) => a.replace(/\/+$/, '').toLowerCase() === b.replace(/\/+$/, '').toLowerCase();
+
 
 /* Виконується на самій сторінці: шукає найкращу іконку й назву сайту */
 function readPageInfo() {
@@ -106,11 +106,10 @@ async function addBookmark({ url, name, touch }, tabId) {
   url = normalizeUrl(url);
   if (!url) { flash(tabId, '✕', '#8e8e93', tr('bg.cantAddUrl')); return; }
   if (touch && !/^https?:\/\//i.test(touch)) touch = null;
-  const list = (await TabixStore.loadBookmarks()) || [];
-  if (list.some((b) => sameUrl(b.url, url))) { flash(tabId, '•', '#ff9f0a', tr('bg.exists')); return; }
-  list.push({ id: TabixStore.newId(), name: name || hostOf(url), url, icon: 'site', bg: 'auto', image: null, auto: null, touch: touch || null });
   try {
-    await TabixStore.saveBookmarks(list);
+    const tile = { id: TabixStore.newId(), name: name || hostOf(url), url, icon: 'site', bg: 'auto', image: null, auto: null, touch: touch || null };
+    const saved = await TabixStore.addBookmark(tile, b => bookmarkUrlKey(b.url) === bookmarkUrlKey(url));
+    if (!saved) { flash(tabId, '•', '#ff9f0a', tr('bg.exists')); return; }
     flash(tabId, '✓', '#34c759', tr('bg.added'));
   } catch {
     flash(tabId, '!', '#ff3b30', tr('bg.saveFailed'));

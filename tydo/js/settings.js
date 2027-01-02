@@ -89,13 +89,23 @@ function normalize(s) {
   return out;
 }
 
-let timer = null, pending = false, errorHandler = () => {};
+let timer = null, queued = null, active = 0, errorHandler = () => {};
+function flush() {
+  if (!queued) return;
+  clearTimeout(timer);
+  const snapshot = queued;
+  queued = null;
+  active++;
+  return TabixStore.saveSettings(snapshot).catch(errorHandler).finally(() => { active--; });
+}
 function save(s) {
   clearTimeout(timer);
-  pending = true;
-  timer = setTimeout(() => {
-    TabixStore.saveSettings(s).catch((e) => errorHandler(e)).finally(() => { pending = false; });
-  }, 400);
+  queued = { ...s };
+  timer = setTimeout(flush, 400);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flush);
+  document.addEventListener?.('visibilitychange', () => { if (document.hidden) flush(); });
 }
 async function load() {
   const s = normalize(await TabixStore.loadSettings());
@@ -103,6 +113,6 @@ async function load() {
   return s;
 }
 
-return { DEFAULTS, CHOICES, WALLPAPERS, WALL_KINDS, normalize, load, save, get pending() { return pending; }, onError(fn) { errorHandler = fn; } };
+return { DEFAULTS, CHOICES, WALLPAPERS, WALL_KINDS, normalize, load, save, flush, get pending() { return !!queued || active > 0; }, onError(fn) { errorHandler = fn; } };
 })();
 if (typeof window !== 'undefined') window.TabixSettings = TabixSettings;
